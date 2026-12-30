@@ -1,3 +1,4 @@
+import { outline } from './dieSurface.mjs';
 import { watchFaceImage } from './faceImage.mjs';
 
 /** @param {CanvasRenderingContext2D} ctx @param {string} color */
@@ -118,6 +119,10 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite, container) 
       [top, x, z],
       [y, x, back],
     ];
+    // Round the outside of the whole solid, not each face independently.
+    const body = outline([x, y, z]);
+    ctx.save();
+    ctx.clip(body);
     let visible = 0;
     faces.forEach(([normal, u, v], i) => {
       if (normal[2] <= 0.0001) return;
@@ -125,9 +130,9 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite, container) 
       // Orthographic projection of the face's two tangent vectors and center.
       ctx.transform(u[0], u[1], v[0], v[1], normal[0] * 50, normal[1] * 50);
       ctx.beginPath();
-      ctx.roundRect(-50, -50, 100, 100, 10);
+      ctx.rect(-50, -50, 100, 100);
       ctx.clip();
-      const shade = (1 - normal[2]) * 0.36;
+      const shade = (1 - normal[2]) * 0.14;
       if (layers.length) {
         const style = layers[visible++].style;
         style.display = 'block';
@@ -145,17 +150,18 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite, container) 
         ctx.fill();
         ctx.globalCompositeOperation = 'source-over';
       }
-      if (border.borderStyle && border.borderStyle !== 'none' && border.borderStyle !== 'hidden') {
-        ctx.strokeStyle = border.borderColor;
-        ctx.lineWidth = 2 * parseFloat(border.borderWidth);
-        if (border.borderStyle === 'dashed') ctx.setLineDash([8, 5]);
-        if (border.borderStyle === 'dotted') ctx.setLineDash([2, 4]);
-        ctx.stroke();
-      }
       ctx.fillStyle = text;
       ctx.fillText(String(values[i]), 0, 1, 88);
       ctx.restore();
     });
+    if (border.borderStyle && border.borderStyle !== 'none' && border.borderStyle !== 'hidden') {
+      ctx.strokeStyle = border.borderColor;
+      ctx.lineWidth = 2 * parseFloat(border.borderWidth);
+      if (border.borderStyle === 'dashed') ctx.setLineDash([8, 5]);
+      if (border.borderStyle === 'dotted') ctx.setLineDash([2, 4]);
+      ctx.stroke(body);
+    }
+    ctx.restore();
     for (let i = visible; i < layers.length; i++) layers[i].style.display = 'none';
   }
 

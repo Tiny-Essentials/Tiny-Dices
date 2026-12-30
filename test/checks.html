@@ -1121,6 +1121,52 @@
           'canvas',
         );
       }
+      scenario(
+        visuals,
+        'Canvas d6 uses the same numeric labels as a d20',
+        ({ make, equal, check }) => {
+          const d = make();
+          d.bgSkin = 'transparent';
+          d.borderSkin = '1px solid transparent';
+          function render(n, max) {
+            d.clearDiceArea();
+            const die = d.insertDiceElement(n, max, false, true);
+            die.stop();
+            equal(die.sequence[0], n, 'Requested front');
+            const canvas = d.diceArea.querySelector('canvas');
+            equal(canvas.getAttribute('aria-label'), String(n), 'Accessible value');
+            return canvas.toDataURL();
+          }
+          const labels = new Set();
+          for (let n = 1; n <= 6; n++) {
+            const label = render(n, 6);
+            check(label === render(n, 20), 'Matching numeric label for ' + n);
+            labels.add(label);
+          }
+          equal(labels.size, 6, 'Six distinct labels');
+        },
+        'canvas',
+      );
+      scenario(
+        visuals,
+        'Rounded silhouette and flat front color',
+        ({ make, check, equal }) => {
+          const d = make();
+          d.bgSkin = '#858585';
+          d.borderSkin = '1px solid transparent';
+          d.textSkin = 'transparent';
+          d.rollDice(20).stop();
+          const canvas = d.diceArea.querySelector('canvas');
+          const scale = canvas.width / parseFloat(canvas.style.width);
+          const sample = (y) =>
+            canvas
+              .getContext('2d')
+              .getImageData(canvas.width / 2, canvas.height / 2 + y * scale, 1, 1).data[0];
+          equal(alpha(canvas, 49, 49), 0, 'Transparent rounded corner');
+          equal([sample(-44), sample(0), sample(44)], [133, 133, 133], 'Uniform face color');
+        },
+        'canvas',
+      );
       for (const group of new Set(tests.map((t) => t.group)))
         $('group').add(new Option(group, group));
       function filter() {

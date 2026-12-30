@@ -92,7 +92,8 @@ setTimeout(() => die.stop(), 1500);
 Set `dice.renderer = 'css'` or `dice.renderer = 'canvas'` before the next roll.
 Existing dice keep their renderer. A custom cube creation function takes precedence.
 
-The Canvas 2D renderer projects six rotating faces and clears the transparent
+The Canvas 2D renderer projects a rounded cube with the same numeric labels as CSS.
+It lightly shades angled faces during rotation and clears the transparent
 background every frame. It uses the screen pixel ratio for sharp text. The front
 face shows the result when the die stops. Use `updateDicesSkin()` after changing
 colors, gradients, borders or face images. Canvas approximates CSS borders and gradients.
