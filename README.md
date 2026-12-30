@@ -78,6 +78,59 @@ npm run build:essentials
     dice.roll([4, 8, 6], true, true); // Rolls d4, d8, and d6 from 0 with infinite spin ⚙️🎲
     ```
 
+### Transparent 3D Canvas
+
+CSS is the default renderer. To draw one transparent canvas per die, load the usual
+TinyDices stylesheet for layout and select the Canvas renderer.
+
+```js
+const dice = new TinyDices(container, undefined, { renderer: 'canvas' });
+const [die] = dice.roll('d20', false, true);
+setTimeout(() => die.stop(), 1500);
+```
+
+Set `dice.renderer = 'css'` or `dice.renderer = 'canvas'` before the next roll.
+Existing dice keep their renderer. A custom cube creation function takes precedence.
+
+The Canvas 2D renderer projects six rotating faces and clears the transparent
+background every frame. It uses the screen pixel ratio for sharp text. The front
+face shows the result when the die stops. Use `updateDicesSkin()` after changing
+colors, gradients, borders or face images. Canvas approximates CSS borders and gradients.
+Use `clearDiceArea()` or `destroy()` to cancel active animations.
+
+### Interactive test lab
+
+After building, run `npm run serve` and open [the test lab](http://127.0.0.1:8453/).
+Set `PORT` to change the port. Choose CSS, Canvas or **Compare** to see the same
+roll in both renderers. Secondary faces and rotation paths are randomized independently.
+Use **Roll** for expressions, lists and individual methods, **Appearance** for
+skins and images, and **API** for parser output, custom renderer checks and instance
+lifecycle. The last 50 rolls are kept in memory until the page reloads.
+
+Select **Browse examples** in the **Roll** tab to search the example library.
+Choose **Edit** to load a preset or **Roll** to run it with the current renderer.
+Presets set the method, zero policy, duration and spin mode. Try `((2d6|d8) + 3) * (d4 + 1), d20 - 2d10`
+to see the chosen dice and both subtotals. Compare `2d6, 10, d4` in list
+and expression modes to see how a bare number changes meaning. **Validation**
+contains intentionally invalid inputs for testing error handling.
+
+Press Enter to roll or Shift+Enter for a new line. Use **Edit** in **History**
+to revisit a list or expression. **Simulator** samples 100, 1,000 or 10,000
+rolls without changing the preview or history. The chart shows observed
+frequencies for that sample.
+
+Open the [browser test suite](http://127.0.0.1:8453/test/checks.html) to run the
+built library in an isolated HTML frame. Keep the tab visible for animation checks.
+Filter by group or renderer, set a seed and choose 1–500 rounds for generated
+cases. The suite includes parser limits, independent arithmetic checks, CSS and
+Canvas geometry, transparency, concurrent instances, renderer changes during
+animation, cleanup and custom rendering hooks.
+
+Expand a result to inspect its checks and replay link. **Retry failures** runs
+only the failures from the last run. Export the JSON before starting a new run
+to preserve the full report. A seed reproduces input and dice choices. Browser
+timing, device pixel ratio and viewport can still affect rendering tests.
+
 ### Roll defaults
 
 ```js

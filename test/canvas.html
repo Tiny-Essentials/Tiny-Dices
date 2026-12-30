@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TinyDices · 3D Lab</title>
+    <link rel="stylesheet" href="/dist/TinyDices.css" />
+    <link rel="stylesheet" href="/test/lab.css" />
+    <script src="/dist/TinyDices.min.js" defer></script>
+    <script type="module" src="/test/lab.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <strong><i data-icon="cube"></i>TinyDices</strong><span class="divider"></span>3D Lab
+        <a href="/test/checks.html" target="_blank" rel="noopener"
+          ><i data-icon="check"></i>Test suite <i data-icon="arrow"></i
+        ></a>
+      </nav>
+    </header>
+    <main>
+      <aside>
+        <div class="title">
+          <h2><i data-icon="controls"></i>Settings</h2>
+          <button id="reset" title="Reset settings" aria-label="Reset settings">
+            <i data-icon="reset"></i>
+          </button>
+        </div>
+        <div class="tabs" id="settings">
+          <button data-tab="roll" class="active">Roll</button
+          ><button data-tab="skin">Appearance</button><button data-tab="tools">API</button>
+        </div>
+        <form id="config">
+          <section id="roll">
+            <div class="line">
+              <label for="expression">Expression or list</label>
+              <button type="button" class="link" id="browse">Browse examples</button>
+            </div>
+            <textarea
+              id="expression"
+              rows="2"
+              spellcheck="false"
+              maxlength="180"
+              autocomplete="off"
+            >
+2d6 + 3</textarea
+            >
+            <div class="presets">
+              <button type="button">d4</button><button type="button">d6</button
+              ><button type="button">d8</button><button type="button">d10</button
+              ><button type="button">d12</button><button type="button">d20</button>
+            </div>
+            <div class="line">
+              <label for="operation">Method</label
+              ><button type="button" class="link" id="parse">Parse</button>
+            </div>
+            <select id="operation">
+              <option value="auto">Automatic</option>
+              <option>rollExpression</option>
+              <option>roll</option>
+              <option>rollDice</option>
+              <option>rollDices</option>
+              <option>rollNumber</option>
+              <option>insertDiceElement</option>
+            </select>
+            <div class="pair">
+              <label
+                >Default maximum<input
+                  type="number"
+                  min="0"
+                  max="999999"
+                  id="max"
+                  value="6" /></label
+              ><label
+                >Fixed result<input type="number" min="0" id="fixed" value="4" disabled
+              /></label>
+            </div>
+            <label class="switch">Allow zero<input type="checkbox" id="zero" /></label>
+            <hr />
+            <div class="line">
+              <label for="duration">Animation duration</label><output id="time"></output>
+            </div>
+            <input type="range" id="duration" min="100" max="6000" step="100" value="2000" />
+            <label class="switch">Infinite spin<input type="checkbox" id="infinite" /></label>
+          </section>
+          <section id="skin" hidden>
+            <label
+              >Face background<input
+                id="fill"
+                value="linear-gradient(135deg, #a78bfa, #6941e6)"
+                spellcheck="false"
+            /></label>
+            <div class="presets palettes">
+              <button type="button" title="Violet"></button
+              ><button type="button" title="Ocean"></button
+              ><button type="button" title="Sunset"></button
+              ><button type="button" title="Forest"></button
+              ><button type="button" title="Original"></button>
+            </div>
+            <label>Border<input id="border" value="2px solid rgba(255,255,255,0.32)" /></label>
+            <div class="pair">
+              <label>Text<input type="color" id="ink" value="#ffffff" /></label
+              ><label>CSS selection<input type="color" id="selection" value="#392780" /></label>
+            </div>
+            <label>Selected text<input type="color" id="selected" value="#ffffff" /></label>
+            <label
+              >Face image<input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                id="image"
+            /></label>
+            <button type="button" id="removeImage" class="link">Remove image</button>
+            <label
+              >Apply style to<select id="target">
+                <option value="all">All dice</option>
+              </select></label
+            >
+          </section>
+          <section id="tools" hidden>
+            <label
+              >Inspect input<select id="parser">
+                <option>parseExpression</option>
+                <option>parseRollConfig</option>
+              </select></label
+            >
+            <button type="button" id="inspect">Run parser</button>
+            <label>rdChangerAmount<input type="number" id="changes" min="1" value="1000" /></label>
+            <p>This instance property currently has no effect on the animation.</p>
+            <div class="stack">
+              <button type="button" id="faces">Shuffle faces and keep the result</button>
+              <button type="button" id="restore">Restore front faces</button>
+              <button type="button" id="state">Inspect instances</button>
+              <button type="button" id="custom">Test custom renderer</button>
+              <button type="button" id="destroy">Destroy instances</button>
+              <button type="button" id="create">Recreate instances</button>
+            </div>
+          </section>
+          <p role="alert" id="error"></p>
+          <div class="actions">
+            <button class="primary" id="launch"><i data-icon="dice"></i>Roll dice</button
+            ><button type="button" id="stop" title="Stop animation" aria-label="Stop animation">
+              <i data-icon="stop"></i>
+            </button>
+          </div>
+        </form>
+      </aside>
+      <article>
+        <div class="card">
+          <div class="bar">
+            <h2><i data-icon="box"></i>Preview</h2>
+            <div id="modes" class="segment">
+              <button data-mode="css">CSS 3D</button><button data-mode="canvas">Canvas</button
+              ><button class="active" data-mode="both"><i data-icon="split"></i>Compare</button>
+            </div>
+          </div>
+          <div id="stage" class="dots">
+            <div class="pane" id="cssPane">
+              <small>CSS 3D</small>
+              <div id="css"></div>
+            </div>
+            <div class="pane" id="canvasPane">
+              <small>Canvas</small>
+              <div id="canvas"></div>
+            </div>
+          </div>
+          <div class="bar bottom">
+            <span id="status" role="status"></span>
+            <div class="row">
+              <button id="background" title="Switch background" aria-label="Switch background">
+                <i data-icon="grid"></i></button
+              ><input
+                type="color"
+                id="surface"
+                title="Background color"
+                aria-label="Background color"
+                value="#11141e"
+              /><button id="clear" title="Clear dice" aria-label="Clear dice">
+                <i data-icon="trash"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="card results">
+          <div class="tabs" id="reports">
+            <button class="active" data-tab="result">Result</button
+            ><button data-tab="history">History <span id="count">0</span></button
+            ><button data-tab="json">JSON</button><button data-tab="stats">Simulator</button>
+          </div>
+          <section id="result" aria-live="polite"></section>
+          <section id="history" hidden>
+            <button id="erase" class="link">Clear history</button>
+            <div id="entries"></div>
+          </section>
+          <section id="json" hidden><pre></pre></section>
+          <section id="stats" hidden>
+            <p>
+              Sample the current expression or list without changing the preview or history. Each
+              trial resolves random choices independently.
+            </p>
+            <div class="row">
+              <select id="samples" aria-label="Number of trials">
+                <option value="100">100 rolls</option>
+                <option value="1000" selected>1,000 rolls</option>
+                <option value="10000">10,000 rolls</option>
+              </select>
+              <button id="simulate" class="primary">Simulate</button>
+            </div>
+            <div id="distribution" aria-live="polite"></div>
+          </section>
+        </div>
+      </article>
+    </main>
+    <dialog id="library" aria-labelledby="libraryTitle">
+      <div class="bar">
+        <h2 id="libraryTitle">Example library</h2>
+        <button id="closeLibrary" aria-label="Close examples">Close</button>
+      </div>
+      <div class="libraryFilters">
+        <input
+          id="search"
+          type="search"
+          placeholder="Search examples or notation"
+          aria-label="Search examples"
+        />
+        <select id="category" aria-label="Example category">
+          <option value="">All categories</option>
+        </select>
+      </div>
+      <p class="hint">
+        Edit loads the example into the form. Roll runs it in the current view. Use the pipe for
+        random choices and commas to add subtotals.
+      </p>
+      <div id="examples"></div>
+    </dialog>
+  </body>
+</html>

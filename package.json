@@ -32,6 +32,7 @@
     "fun"
   ],
   "scripts": {
+    "serve": "node test/server.mjs",
     "test": "npm run test:mjs && npm run test:cjs && npm run test:js",
     "test:js": "node -r @babel/register test/index.js",
     "test:mjs": "node test/index.mjs",

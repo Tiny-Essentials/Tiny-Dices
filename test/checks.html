@@ -1,0 +1,1228 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>TinyDices · Test suite</title>
+    <link rel="stylesheet" href="/test/lab.css" />
+    <style>
+      main {
+        display: block;
+        max-width: 1120px;
+      }
+      .card {
+        padding: 20px;
+        margin-bottom: 18px;
+      }
+      .controls,
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+      }
+      .controls select,
+      .controls input {
+        margin-top: 6px;
+      }
+      .controls button {
+        align-self: end;
+        height: 41px;
+      }
+      .metrics b {
+        display: block;
+        font: 600 25px monospace;
+        margin-top: 6px;
+        color: white;
+      }
+      .metrics div {
+        padding: 14px;
+        background: var(--bg);
+        border-radius: 10px;
+        color: var(--muted);
+      }
+      .metrics #passed,
+      .ok {
+        color: var(--mint);
+      }
+      .metrics #failed,
+      .bad {
+        color: #ff968d;
+      }
+      progress {
+        width: 100%;
+        accent-color: var(--mint);
+        margin: 16px 0 8px;
+      }
+      .row {
+        flex-wrap: wrap;
+      }
+      #preview {
+        width: 100%;
+        height: 215px;
+        border: 1px solid var(--edge);
+        border-radius: 10px;
+        background: repeating-conic-gradient(#202633 0 25%, #191f2a 0 50%) 0/28px 28px;
+      }
+      #previewTitle {
+        margin: 15px 0 10px;
+      }
+      #status {
+        overflow-wrap: anywhere;
+      }
+      #results {
+        max-height: 520px;
+        overflow: auto;
+      }
+      .record {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: start;
+        gap: 12px;
+        border-top: 1px solid var(--edge);
+        padding: 12px 0;
+      }
+      summary {
+        cursor: pointer;
+        overflow-wrap: anywhere;
+      }
+      summary b {
+        margin-right: 8px;
+      }
+      pre {
+        margin-top: 12px;
+        background: var(--bg);
+        padding: 14px;
+        border-radius: 8px;
+      }
+      #filter {
+        width: auto;
+        margin-left: auto;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 5px;
+      }
+      p {
+        margin-bottom: 15px;
+      }
+      #current {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      #results button {
+        padding: 6px 10px;
+      }
+      #status:before {
+        display: none;
+      }
+      @media (max-width: 820px) {
+        main {
+          display: block;
+        }
+        .controls,
+        .metrics {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .card {
+          padding: 14px;
+        }
+        #filter {
+          margin-left: 0;
+        }
+        nav {
+          font-size: 0;
+        }
+      }
+      .controls {
+        padding: 0;
+      }
+      .record details {
+        min-width: 0;
+      }
+      .record a {
+        color: var(--mint);
+        margin-top: 10px;
+      }
+      @media (max-width: 450px) {
+        .metrics b {
+          font-size: 19px;
+        }
+        .controls label:nth-child(-n + 2) {
+          grid-column: 1/-1;
+        }
+        .controls button {
+          padding-inline: 4px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <strong>TinyDices</strong><span class="divider"></span>3D Lab<a href="/">← Playground</a>
+      </nav>
+    </header>
+    <main>
+      <div class="card">
+        <h1>Test suite</h1>
+        <p>
+          Test the library in plain HTML without playground styles. Keep this tab visible during
+          animations.
+        </p>
+        <form id="settingsForm" class="controls">
+          <label
+            >Group<select id="group">
+              <option value="">All groups</option>
+            </select></label
+          >
+          <label
+            >Renderer<select id="renderer">
+              <option value="">All modes</option>
+              <option value="css">CSS 3D</option>
+              <option value="canvas">Canvas</option>
+              <option value="api">Headless</option>
+            </select></label
+          >
+          <label
+            >Seed<input id="seed" type="number" required min="0" max="4294967295" value="8453"
+          /></label>
+          <label
+            >Randomized rounds<input
+              id="iterations"
+              required
+              type="number"
+              min="1"
+              max="500"
+              value="40"
+          /></label>
+          <button class="primary" id="run">Run suite</button>
+          <button type="button" id="cancel" disabled>Stop</button>
+          <button type="button" id="retry" disabled>Retry failures</button>
+          <button type="button" id="download" disabled>Export JSON</button>
+        </form>
+      </div>
+      <div class="card">
+        <div class="metrics">
+          <div>Completed<b id="done">0</b></div>
+          <div>Passed<b id="passed">0</b></div>
+          <div>Failed<b id="failed">0</b></div>
+          <div>Time<b id="elapsed">0 s</b></div>
+        </div>
+        <progress id="progress" value="0" max="1" aria-label="Progress"></progress>
+        <div id="status" role="status">Preparing…</div>
+        <div id="previewTitle" class="line">
+          <h2>Plain HTML</h2>
+          <span id="current"></span>
+        </div>
+        <iframe id="preview" title="Isolated TinyDices test environment"></iframe>
+      </div>
+      <div class="card">
+        <div class="row">
+          <h2>Results by scenario</h2>
+          <select id="filter" aria-label="Filter results">
+            <option value="">All</option>
+            <option value="bad">Failed</option>
+            <option value="ok">Passed</option>
+          </select>
+        </div>
+        <p>
+          Expand a scenario to inspect inputs, checks, timing and diagnostics. Rerun uses the same
+          seed and round count.
+        </p>
+        <div id="results"></div>
+      </div>
+    </main>
+    <script type="module">
+      const $ = (id) => document.getElementById(id);
+      const tests = [];
+      // Original report names are also the inputs to the seeded random generator.
+      // Keep them internal so existing seeds and replay URLs still work.
+      const legacyNames = new Map(
+        Object.entries({
+          'Option validation and runtime changes':
+            'Validação de opções e alterações em tempo de execução',
+          '1,000 dice without a DOM': 'Limite de 1.000 dados sem DOM',
+          'Random choice resolved once per group': 'Escolha aleatória resolvida uma vez por grupo',
+          'Generated expressions with independent calculations':
+            'Expressões geradas com cálculo independente',
+          'Fixed result, appending and replacing dice': 'Resultado fixo, anexação e substituição',
+          'Invalid expression preserves the previous DOM':
+            'Invalidez da expressão preserva o DOM anterior',
+          'Themes, images, selection and updates by index':
+            'Temas, imagem, seleção e atualização por índice',
+          'Resizing between 280 and 760 px': 'Redimensionamento entre 280 e 760 px',
+          'Infinite spin, manual stop and front alignment':
+            'Giro infinito, parada manual e posição frontal',
+          'Automatic stop with a 45 ms stopTime': 'stopTime de 45 ms e parada automática',
+          'Cleanup and destruction during infinite spin':
+            'Limpeza e destruição durante giro infinito',
+          'Replacement before timeout and stale callbacks':
+            'Substituição antes do timeout e callbacks antigos',
+          '36 simultaneous dice': 'Lote simultâneo de 36 dados',
+          'Generated operations across concurrent instances':
+            'Sequência gerada de operações e instâncias concorrentes',
+          'Custom renderer and face registration': 'Renderizador personalizado e registro de faces',
+          'Pending frames after three cleanup and stop cycles':
+            'Quadros pendentes após 3 ciclos de limpeza e parada',
+          'Same expression and random draws in the API and DOM':
+            'Mesma expressão na API e no DOM com sorteios idênticos',
+          'Interleaved renderers, out-of-order stops and skin changes':
+            'Intercalar modos, parar fora de ordem e trocar a aparência',
+          'Mounting a detached container': 'Instância sem container conectado e remontagem',
+        }),
+      );
+      function scenario(group, name, test, renderer = 'api') {
+        const seedKey =
+          legacyNames.get(name) ??
+          name
+            .replace(/^List /, 'Lista ')
+            .replace(/^Reject /, 'Rejeição de ')
+            .replace(/ · including zero$/, ' · com zero')
+            .replace(/ · excluding zero$/, ' · sem zero');
+        tests.push({ group, name, test, renderer, seedKey });
+      }
+      const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      function randomSource(seed) {
+        let state = seed;
+        return () => {
+          state = (Math.imul(1664525, state) + 1013904223) >>> 0;
+          return state / 4294967296;
+        };
+      }
+      function caseSeed(base, id) {
+        let hash = base;
+        for (const c of id) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
+        return hash >>> 0;
+      }
+      const preview = $('preview');
+      const loaded = new Promise((resolve) => (preview.onload = resolve));
+      preview.srcdoc =
+        '<!doctype html><link rel="stylesheet" href="/dist/TinyDices.css"><script src="/dist/TinyDices.min.js"><\/script><body></body>';
+      let running = false,
+        aborted = false,
+        report,
+        rows = [];
+      const labels = { api: 'API', css: 'CSS 3D', canvas: 'Canvas' };
+      async function execute(spec, seed, iterations) {
+        const win = preview.contentWindow;
+        const doc = win.document;
+        const start = performance.now();
+        const record = {
+          group: spec.group,
+          name: spec.name,
+          renderer: spec.renderer,
+          seed,
+          iterations,
+          replay:
+            location.origin +
+            location.pathname +
+            '?' +
+            new URLSearchParams({ name: spec.name, renderer: spec.renderer, seed, iterations }),
+          checks: 0,
+          details: {},
+          status: 'ok',
+        };
+        const instances = [];
+        const original = win.Math.random;
+        const random = randomSource(seed);
+        const errors = [];
+        const onError = (e) => errors.push(e.message || String(e.reason));
+        const originalWidth = doc.body.style.width;
+        function check(ok, message, actual, expected) {
+          record.checks++;
+          if (!ok) throw Object.assign(new Error(message), { actual, expected });
+        }
+        function equal(actual, expected, message) {
+          check(
+            Object.is(actual, expected) ||
+              (typeof actual === 'object' &&
+                typeof expected === 'object' &&
+                JSON.stringify(actual) === JSON.stringify(expected)),
+            message,
+            actual,
+            expected,
+          );
+        }
+        function rejects(fn, type) {
+          let error;
+          try {
+            fn();
+          } catch (e) {
+            error = e;
+          }
+          check(
+            error && (!type || error.name === type),
+            'Expected an exception',
+            error?.message ?? 'Input accepted',
+            type || 'Error',
+          );
+        }
+        function make(renderer = spec.renderer, options = {}, custom) {
+          const root =
+            renderer === 'api' ? undefined : doc.body.appendChild(doc.createElement('div'));
+          const dice = new win.TinyDices(root, custom, {
+            ...options,
+            renderer: renderer === 'api' ? 'css' : renderer,
+          });
+          instances.push(dice);
+          return dice;
+        }
+        function range(value, max, zero = false) {
+          check(
+            Number.isInteger(value) && value >= (zero || !max ? 0 : 1) && value <= max,
+            'Result out of range',
+            value,
+            [zero || !max ? 0 : 1, max],
+          );
+        }
+        doc.body.replaceChildren();
+        win.Math.random = random;
+        win.addEventListener('error', onError);
+        win.addEventListener('unhandledrejection', onError);
+        try {
+          await spec.test({
+            win,
+            doc,
+            make,
+            check,
+            equal,
+            rejects,
+            range,
+            random,
+            iterations,
+            details: record.details,
+            renderer: spec.renderer,
+          });
+          equal(errors, [], 'Asynchronous errors');
+        } catch (e) {
+          record.status = 'bad';
+          record.failure = {
+            message: e.message,
+            actual: e.actual,
+            expected: e.expected,
+            stack: e.stack,
+          };
+        } finally {
+          for (const d of instances) d.destroy();
+          win.Math.random = original;
+          win.removeEventListener('error', onError);
+          win.removeEventListener('unhandledrejection', onError);
+          doc.body.style.width = originalWidth;
+        }
+        record.ms = Number((performance.now() - start).toFixed(2));
+        return record;
+      }
+
+      const rules = 'Limits and configuration';
+      for (const max of [0, 1, 2, 4, 6, 8, 10, 12, 20, 100, 1000000, Number.MAX_SAFE_INTEGER]) {
+        for (const zero of [false, true]) {
+          scenario(
+            rules,
+            'd' + max + ' · ' + (zero ? 'including zero' : 'excluding zero'),
+            ({ make, win, equal, range, details, iterations, random }) => {
+              const d = make('api', { maxValue: max, allowZero: zero });
+              win.Math.random = () => 0;
+              equal(d.rollNumber(), zero || !max ? 0 : 1, 'Lower bound');
+              win.Math.random = () => 1 - Number.EPSILON / 2;
+              equal(d.rollNumber(), max, 'Upper bound');
+              win.Math.random = random;
+              const samples = Array.from({ length: iterations }, () => d.rollNumber());
+              samples.forEach((n) => range(n, max, zero));
+              details.sample = samples.slice(0, 12);
+              range(d.rollDice(3, !zero).result, 3, !zero);
+              equal([d.maxValue, d.allowZero], [max, zero], 'Settings preserved');
+            },
+          );
+        }
+      }
+      scenario(rules, 'Option validation and runtime changes', ({ make, rejects, equal }) => {
+        const d = make();
+        for (const bad of [-1, 1.5, NaN, Infinity, '6', null]) {
+          rejects(() => make('api', { maxValue: bad }), 'TypeError');
+          rejects(() => (d.maxValue = bad), 'TypeError');
+        }
+        for (const bad of [0, null, 'true', {}]) rejects(() => (d.allowZero = bad), 'TypeError');
+        rejects(() => (d.renderer = 'webgl'), 'TypeError');
+        equal(d.renderer, 'css', 'Initial renderer');
+        equal(d.rollNumber(-2), 0, 'Negative maximum passed to rollNumber');
+        rejects(() => d.rollNumber(NaN));
+        equal(d.roll(), [], 'No configuration');
+        d.maxValue = 4;
+        d.allowZero = true;
+        equal(d.roll().length, 1, 'Default die');
+        equal(d.existsHtml(), false, 'No DOM');
+        rejects(() => d.insertDiceElement(1, 6));
+      });
+      const parser = 'Lists and expressions';
+      for (const [input, expected] of [
+        ['6, 12, 20', [6, 12, 20]],
+        ['6, 2D8, d20', [6, 8, 8, 20]],
+        ['2d6 + d4', [6, 6, 4]],
+        ['', []],
+        ['0,-1,abc', [0, -1, -1]],
+        [
+          [4, 6, 20],
+          [4, 6, 20],
+        ],
+        ['  d100  ', [100]],
+      ]) {
+        scenario(parser, 'List ' + JSON.stringify(input), ({ make, equal }) => {
+          const d = make();
+          equal(d.parseRollConfig(input), expected, 'Expanded die sizes');
+          equal(d.roll(input).length, expected.length, 'List length');
+        });
+      }
+      for (const input of [
+        'd6 +',
+        '0d20',
+        '1001d6',
+        '1000d6,d4',
+        'd9007199254740992',
+        'abc',
+        '3+4',
+        'd8 + (2',
+        'd6 + abc',
+        'd6;alert(1)',
+      ]) {
+        scenario(parser, 'Reject ' + input, ({ make, rejects }) =>
+          rejects(() => make().rollExpression(input)),
+        );
+      }
+      scenario(parser, '1,000 dice without a DOM', ({ make, equal }) => {
+        const result = make().rollExpression('1000d1 + 7');
+        equal(result.dice.length, 1000, 'Maximum dice count');
+        equal(result.final, 1007, 'Maximum total');
+      });
+      for (const [input, calculate] of [
+        ['(2d6 + 3) * (D4 - 1), d20 + 0.5', ([a, b, c, d]) => [(a + b + 3) * (c - 1), d + 0.5]],
+        ['d12 % 5 + d6 ^ 2', ([a, b]) => [(a % 5) + b ** 2]],
+        ['(d8 - 3d4) / 2, -5', ([a, b, c, d]) => [(a - b - c - d) / 2, -5]],
+        ['2d6 + 2d6 - d6', ([a, b, c, d, e]) => [a + b + c + d - e]],
+        ['d0 + d1 + 1', ([a, b]) => [a + b + 1]],
+      ]) {
+        scenario(parser, input, ({ make, equal, details }) => {
+          const d = make();
+          for (const allow of [false, true]) {
+            const r = d.rollExpression(input, allow);
+            const values = r.dice.map((d) => d.result);
+            const steps = calculate(values);
+            details[allow ? 'zero' : 'normal'] = { values, steps };
+            equal(
+              r.steps.map((s) => s.total),
+              steps,
+              'Independently calculated subtotals',
+            );
+            equal(
+              r.final,
+              steps.reduce((a, b) => a + b, 0),
+              'Expression total',
+            );
+            equal(
+              r.steps.flatMap((s) => s.dicesResult.flat()),
+              values,
+              'Dice order',
+            );
+          }
+        });
+      }
+      scenario(parser, 'Random choice resolved once per group', ({ make, win, equal }) => {
+        const draws = [0, 0.99, 0, 0.5, 0.99];
+        win.Math.random = () => draws.shift();
+        const r = make().rollExpression('(2d6|d4) + (d2|d8)');
+        equal(
+          r.dice.map((d) => d.result),
+          [1, 4, 8],
+          'Choices and values',
+        );
+        equal(r.final, 13, 'Sum');
+        equal(draws.length, 0, 'Random draws consumed');
+      });
+      scenario(
+        parser,
+        'Generated expressions with independent calculations',
+        ({ make, iterations, random, range, details, equal }) => {
+          const d = make();
+          for (let i = 0; i < iterations; i++) {
+            const n = 1 + Math.floor(random() * 8),
+              max = 2 + Math.floor(random() * 99),
+              k = Math.floor(random() * 12);
+            const input = '(' + n + 'd' + max + ' - ' + k + ') * 3, d20 + ' + i;
+            details.last = { i, input };
+            const r = d.rollExpression(input, i % 2 === 0);
+            const v = r.dice.map((d) => d.result);
+            equal(v.length, n + 1, 'Count');
+            v.forEach((x, j) => range(x, j < n ? max : 20, i % 2 === 0));
+            equal(
+              r.final,
+              (v.slice(0, n).reduce((a, b) => a + b, 0) - k) * 3 + v[n] + i,
+              'Generated calculation',
+            );
+          }
+        },
+      );
+      const visuals = 'Faces and geometry',
+        motion = 'Animation and cleanup',
+        load = 'Load and concurrency';
+      function alpha(canvas, x, y) {
+        const scale = canvas.width / parseFloat(canvas.style.width);
+        return canvas
+          .getContext('2d')
+          .getImageData(canvas.width / 2 + x * scale, canvas.height / 2 + y * scale, 1, 1).data[3];
+      }
+      function front({ equal, check, win }, container, die) {
+        equal(die.sequence[0], die.result, 'Front face matches result');
+        const canvas = container.querySelector('canvas');
+        if (canvas) {
+          equal(canvas.getAttribute('aria-label'), String(die.result), 'Accessible value');
+          for (const dir of [-1, 1]) {
+            check(alpha(canvas, 47 * dir, 0) > 0 && alpha(canvas, 0, 47 * dir) > 0, '100 px face');
+            equal(
+              alpha(canvas, 53 * dir, 0) + alpha(canvas, 0, 53 * dir),
+              0,
+              'No visible side faces',
+            );
+          }
+        } else {
+          const wrapper = container.querySelector('.cube-wrapper');
+          equal(wrapper.querySelector('.face1').textContent, String(die.result), 'Front face text');
+          const style = win.getComputedStyle(wrapper);
+          const matrix =
+            style.transform === 'none' ? new win.DOMMatrix() : new win.DOMMatrix(style.transform);
+          check(matrix.isIdentity, 'Residual rotation after stopping', style.transform, 'Identity');
+          equal(
+            wrapper.getAnimations().filter((a) => a.playState === 'running').length,
+            0,
+            'CSS animations still running',
+          );
+        }
+      }
+      for (const mode of ['css', 'canvas']) {
+        const add = (group, name, fn) => scenario(group, name, fn, mode);
+        for (const zero of [false, true])
+          for (const max of [0, 1, 2, 3, 5, 6, 7, 20, 100, 999999]) {
+            add(
+              visuals,
+              'd' + max + ' · ' + (zero ? 'including zero' : 'excluding zero'),
+              ({ make, equal, range, details }) => {
+                const d = make();
+                const die = d.rollDice(max, zero, true);
+                const verify = () => {
+                  equal(die.sequence.length, 6, 'Six faces');
+                  die.sequence.forEach((v) => range(v, max, zero));
+                  if (max >= 6) equal(new Set(die.sequence).size, 6, 'Unique values');
+                };
+                verify();
+                die.reRollDice();
+                verify();
+                die.stop();
+                verify();
+                details.faces = die.sequence.slice();
+                equal(die.sequence[0], die.result, 'Result preserved');
+                if (mode === 'css')
+                  equal(
+                    [...d.diceArea.querySelectorAll('.face')].map((f) => Number(f.textContent)),
+                    die.sequence,
+                    'Six face labels in the DOM',
+                  );
+                else
+                  equal(
+                    d.diceArea.querySelector('canvas').getAttribute('aria-label'),
+                    String(die.result),
+                    'Accessible value',
+                  );
+              },
+            );
+          }
+        add(visuals, 'Fixed result, appending and replacing dice', ({ make, equal }) => {
+          const d = make();
+          const first = d.insertDiceElement(0, 20, true, true);
+          first.stop();
+          equal(first.sequence[0], 0, 'Fixed zero');
+          d.rollDices([1, 6, 20]);
+          d.rollDice(100);
+          equal(d.diceArea.children.length, 5, 'Append');
+          const r = d.rollExpression('2d6 + 4, d10 * 2');
+          equal(d.diceArea.children.length, 3, 'Replace');
+          const [a, b, c] = r.dice.map((die) => die.result);
+          equal(r.final, a + b + 4 + c * 2, 'Displayed result');
+          d.clearDiceArea();
+          equal(d.diceArea.children.length, 0, 'Clear');
+        });
+        add(
+          visuals,
+          'Invalid expression preserves the previous DOM',
+          ({ make, rejects, equal, check }) => {
+            const d = make();
+            d.roll('d8');
+            const before = d.diceArea.firstChild;
+            rejects(() => d.rollExpression('d20 +'));
+            check(before === d.diceArea.firstChild, 'Previous die was removed');
+            equal(d.diceArea.children.length, 1, 'No extra dice');
+          },
+        );
+        add(
+          visuals,
+          'Themes, images, selection and updates by index',
+          async ({ make, doc, equal, check, rejects }) => {
+            const d = make();
+            d.roll('2d6').forEach((die) => die.stop());
+            const read = () =>
+              [...d.diceArea.children].map((c) =>
+                mode === 'canvas'
+                  ? c.firstChild.toDataURL()
+                  : c.querySelector('.face').style.cssText,
+              );
+            const before = read();
+            d.bgSkin = '#008080';
+            d.textSkin = '#ffffff';
+            d.borderSkin = '3px dashed #112233';
+            d.selectionBgSkin = '#aa3300';
+            d.selectionTextSkin = '#ffff00';
+            equal(d.updateDiceSkin('1'), true, 'String index');
+            equal(d.updateDiceSkin(5), false, 'Missing index');
+            rejects(() => d.updateDiceSkin('erro'));
+            const single = read();
+            check(single[0] === before[0] && single[1] !== before[1], 'Local update');
+            d.updateDicesSkin();
+            check(read()[0] !== before[0], 'Global update');
+            const tile = doc.createElement('canvas');
+            tile.width = tile.height = 4;
+            tile.getContext('2d').fillRect(0, 0, 4, 4);
+            const color = read()[0];
+            d.setBgImg(tile.toDataURL());
+            d.updateDicesSkin();
+            await frame();
+            await frame();
+            check(read()[0] !== color, 'Image applied');
+            d.setBgImg('invalid');
+            equal(d.bgImg, null, 'Invalid image');
+            d.bgSkin = 'linear-gradient(45deg, red, blue)';
+            d.updateDicesSkin();
+            if (mode === 'css') {
+              const face = d.diceArea.querySelector('.face');
+              equal(face.style.getPropertyValue('--dice-selection-bg'), '#aa3300', 'Selection');
+              equal(
+                face.style.getPropertyValue('--dice-selection-text'),
+                '#ffff00',
+                'Selected text',
+              );
+            }
+          },
+        );
+        add(visuals, 'Resizing between 280 and 760 px', async ({ make, doc, check, details }) => {
+          const d = make();
+          d.roll('4d6').forEach((die) => die.stop());
+          for (const width of [280, 760, 320]) {
+            doc.body.style.width = width + 'px';
+            await frame();
+            const boxes = [...d.diceArea.children].map((c) => c.getBoundingClientRect());
+            details[width] = boxes.map((b) => [b.x, b.y]);
+            for (const [i, b] of boxes.entries()) {
+              check(
+                b.width === 100 && b.height === 100,
+                'Original size',
+                [b.width, b.height],
+                [100, 100],
+              );
+              for (const other of boxes.slice(i + 1))
+                check(
+                  b.right <= other.left ||
+                    other.right <= b.left ||
+                    b.bottom <= other.top ||
+                    other.bottom <= b.top,
+                  'Overlapping dice',
+                );
+            }
+          }
+        });
+        add(motion, 'Infinite spin, manual stop and front alignment', async (ctx) => {
+          const { make, check, equal } = ctx;
+          const d = make();
+          const die = d.rollDice(20, false, true);
+          const node = d.diceArea.firstChild;
+          const canvas = node.querySelector('canvas');
+          const read = () =>
+            canvas ? canvas.toDataURL() : ctx.win.getComputedStyle(node.firstChild).transform;
+          const initial = read();
+          // An embedded document can have a lower frame rate than the parent.
+          const start = performance.now();
+          while (read() === initial && performance.now() - start < 1200 && !aborted) await frame();
+          ctx.details.firstMotionMs = Math.round(performance.now() - start);
+          check(initial !== read(), 'No movement within 1.2 s');
+          if (canvas) equal(alpha(canvas, -75, -75), 0, 'Transparent corner during rotation');
+          die.stop();
+          await frame();
+          front(ctx, node, die);
+          const stopped = read();
+          await frame();
+          await frame();
+          check(read() === stopped, 'Movement after stop()');
+        });
+        add(motion, 'Automatic stop with a 45 ms stopTime', async (ctx) => {
+          const d = ctx.make();
+          d.stopTime = 45;
+          const r = d.rollExpression('2d6 + 3');
+          await pause(90);
+          await frame();
+          r.dice.forEach((die, i) => front(ctx, d.diceArea.children[i], die));
+        });
+        add(
+          motion,
+          'Cleanup and destruction during infinite spin',
+          async ({ make, check, equal }) => {
+            for (const action of ['clearDiceArea', 'destroy']) {
+              const d = make();
+              d.roll('d8', false, true);
+              const child = d.diceArea.firstChild.firstChild;
+              await frame();
+              d[action]();
+              const read = () =>
+                mode === 'canvas' ? child.toDataURL() : child.getAnimations().length;
+              const before = read();
+              await frame();
+              await frame();
+              check(!child.isConnected, 'Element still attached');
+              check(read() === before, 'Frames after removal');
+              if (action === 'destroy') {
+                equal(d.destroyed, true, 'Destroyed');
+                equal(d.existsHtml(), false, 'No HTML reference');
+                d.destroy();
+              }
+            }
+          },
+        );
+        add(
+          motion,
+          'Replacement before timeout and stale callbacks',
+          async ({ make, equal, check }) => {
+            const d = make();
+            d.stopTime = 35;
+            const old = d.rollDice(8);
+            const previous = d.diceArea.firstChild;
+            const [fresh] = d.roll('d20', false, true);
+            const initial = fresh.sequence.slice();
+            await pause(70);
+            check(!previous.isConnected, 'Previous die still attached to the DOM');
+            old.stop();
+            old.reRollDice();
+            equal(fresh.sequence, initial, 'New die state');
+            equal(d.diceArea.children.length, 1, 'Current area');
+          },
+        );
+        add(load, '36 simultaneous dice', async ({ make, equal, details, range }) => {
+          const d = make();
+          const dice = d.roll('6d4,6d6,6d8,6d10,6d12,6d20', true, true);
+          const begin = performance.now();
+          await frame();
+          await frame();
+          details.twoFramesMs = Math.round(performance.now() - begin);
+          equal(dice.length, 36, 'Full batch');
+          dice.forEach((die, i) => {
+            die.stop();
+            range(die.result, [4, 6, 8, 10, 12, 20][Math.floor(i / 6)], true);
+            equal(die.sequence[0], die.result, 'Batch result');
+          });
+          d.clearDiceArea();
+          equal(d.diceArea.children.length, 0, 'Batch cleanup');
+        });
+        add(
+          load,
+          'Generated operations across concurrent instances',
+          async ({ make, random, iterations, equal, details }) => {
+            const engines = [make(), make()];
+            const counts = [0, 0];
+            details.trace = [];
+            for (let i = 0; i < iterations && !aborted; i++) {
+              const index = random() < 0.5 ? 0 : 1,
+                d = engines[index],
+                op = Math.floor(random() * 7);
+              details.trace.push([
+                index,
+                ['roll', 'rollDice', 'clear', 'expression', 'renderer', 'skin', 'destroy'][op],
+              ]);
+              switch (op) {
+                case 0:
+                  d.roll('2d6', true, true);
+                  counts[index] = 2;
+                  break;
+                case 1:
+                  d.rollDice(20, false, true);
+                  counts[index]++;
+                  break;
+                case 2:
+                  d.clearDiceArea();
+                  counts[index] = 0;
+                  break;
+                case 3:
+                  d.rollExpression('d6 + 2d8', false, true);
+                  counts[index] = 3;
+                  break;
+                case 4:
+                  d.renderer = d.renderer === 'css' ? 'canvas' : 'css';
+                  break;
+                case 5:
+                  d.bgSkin = '#00aaaa';
+                  d.updateDicesSkin();
+                  break;
+                case 6:
+                  d.destroy();
+                  engines[index] = make();
+                  counts[index] = 0;
+                  break;
+              }
+              equal(
+                engines.map((e) => e.diceArea.children.length),
+                counts,
+                'Instance isolation · step ' + i,
+              );
+              if (i % 12 === 0) await frame();
+            }
+          },
+        );
+      }
+      scenario(
+        'Extensions',
+        'Custom renderer and face registration',
+        ({ make, doc, equal, check, rejects }) => {
+          const d = make('css', {}, (result, max, zero, infinite) => {
+            equal([max, zero, infinite], [8, true, true], 'Renderer arguments');
+            const container = doc.createElement('div');
+            const wrapper = container.appendChild(doc.createElement('div'));
+            const sequence = [result, 1, 2, 3, 4, 5];
+            const faces = sequence.map((value) => {
+              const face = wrapper.appendChild(doc.createElement('div'));
+              face.textContent = value;
+              d.updateDiceFaceSkin(face);
+              return face;
+            });
+            check(d.addElement({ container, wrapper, faces }), 'Manual registration');
+            return {
+              cube: container,
+              sequence,
+              stopTimeout: null,
+              stop() {},
+              reRollDice: () => sequence,
+            };
+          });
+          equal(d.addCubeId(), 0, 'First index');
+          equal(d.addCubeId(), 1, 'Second index');
+          equal(d.addElement({}), false, 'Invalid registration');
+          const die = d.rollDice(8, true, true);
+          equal(die.result, die.sequence[0], 'Custom result');
+          d.clearDiceArea();
+          equal(d.addCubeId(), 0, 'Index reset');
+          rejects(() => make('css', {}, () => ({ sequence: null })).rollDice(6));
+        },
+        'css',
+      );
+
+      scenario(
+        motion,
+        'Pending frames after three cleanup and stop cycles',
+        async ({ win, make, equal, details }) => {
+          const request = win.requestAnimationFrame,
+            cancel = win.cancelAnimationFrame;
+          const pending = new Set();
+          win.requestAnimationFrame = (fn) => {
+            const id = request.call(win, (t) => {
+              pending.delete(id);
+              fn(t);
+            });
+            pending.add(id);
+            return id;
+          };
+          win.cancelAnimationFrame = (id) => {
+            pending.delete(id);
+            cancel.call(win, id);
+          };
+          try {
+            const d = make();
+            details.pending = [];
+            for (const action of ['stop', 'clearDiceArea', 'destroy']) {
+              const dice = d.roll('8d20', false, true);
+              await frame();
+              await frame();
+              details.pending.push(pending.size);
+              equal(pending.size, 8, 'One scheduled frame per die');
+              if (action === 'stop') dice.forEach((die) => die.stop());
+              else d[action]();
+              await frame();
+              equal(pending.size, 0, 'Orphaned frames after ' + action);
+            }
+          } finally {
+            win.requestAnimationFrame = request;
+            win.cancelAnimationFrame = cancel;
+            for (const id of pending) cancel.call(win, id);
+          }
+        },
+        'canvas',
+      );
+
+      for (const mode of ['css', 'canvas']) {
+        scenario(
+          load,
+          'Same expression and random draws in the API and DOM',
+          async (ctx) => {
+            const { win, random, make, iterations, equal, details } = ctx;
+            const d = make(),
+              api = make('api');
+            const input = '((2d6|d8) + 3) * (d4 + 1), d20 - 2d10';
+            details.input = input;
+            for (let i = 0; i < iterations && !aborted; i++) {
+              const seed = Math.floor(random() * 4294967296);
+              details.last = { i, seed };
+              win.Math.random = randomSource(seed);
+              const expected = api.rollExpression(input, i % 2 === 1);
+              win.Math.random = randomSource(seed);
+              const actual = d.rollExpression(input, i % 2 === 1, true);
+              equal(actual.final, expected.final, 'Renderer-independent total');
+              equal(actual.steps, expected.steps, 'Tokens and subtotals');
+              actual.dice.forEach((die) => die.stop());
+              equal(
+                actual.dice.map((die) => die.sequence[0]),
+                expected.dice.map((die) => die.result),
+                'Faces and API values',
+              );
+              if (i % 10 === 0) await frame();
+            }
+          },
+          mode,
+        );
+        scenario(
+          motion,
+          'Interleaved renderers, out-of-order stops and skin changes',
+          async (ctx) => {
+            const { make, equal, check } = ctx;
+            const d = make();
+            const dice = [];
+            for (let i = 0; i < 6; i++) {
+              dice.push(d.rollDice(20, true, true));
+              d.renderer = d.renderer === 'css' ? 'canvas' : 'css';
+            }
+            await frame();
+            d.bgSkin = 'linear-gradient(90deg, #ffa000, #102030)';
+            d.updateDicesSkin();
+            equal(d.diceArea.querySelectorAll('canvas').length, 3, 'Concurrent canvases');
+            equal(d.diceArea.querySelectorAll('.face').length, 18, 'Concurrent CSS faces');
+            for (const i of [3, 1, 5, 0, 4, 2]) {
+              const die = dice[i];
+              die.reRollDice();
+              die.stop();
+              die.stop();
+              front(ctx, d.diceArea.children[i], die);
+              check(d.updateDiceSkin(i), 'Individual update after stopping');
+            }
+          },
+          mode,
+        );
+        scenario(
+          visuals,
+          'Mounting a detached container',
+          async (ctx) => {
+            const d = ctx.make();
+            const root = d.diceArea.parentElement;
+            root.remove();
+            const [die] = d.roll('d100', false, true);
+            ctx.doc.body.append(root);
+            await frame();
+            die.stop();
+            front(ctx, d.diceArea.firstChild, die);
+            d.destroy();
+            ctx.equal(root.children.length, 0, 'Full teardown');
+          },
+          mode,
+        );
+      }
+      for (const group of new Set(tests.map((t) => t.group)))
+        $('group').add(new Option(group, group));
+      function filter() {
+        for (const { record, row } of rows)
+          row.hidden = !!$('filter').value && $('filter').value !== record.status;
+      }
+      $('filter').onchange = filter;
+      function append(record, spec) {
+        const row = document.createElement('div');
+        row.className = 'record';
+        const info = document.createElement('details');
+        const summary = document.createElement('summary');
+        const badge = document.createElement('b');
+        badge.className = record.status;
+        badge.textContent = record.status === 'ok' ? 'OK' : 'Failed';
+        summary.append(badge, labels[spec.renderer] + ' · ' + spec.name);
+        const pre = document.createElement('pre');
+        info.ontoggle = () => {
+          if (info.open) pre.textContent = JSON.stringify(record, null, 2);
+        };
+        const link = document.createElement('a');
+        link.href = record.replay;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = 'Replay in a new tab ↗';
+        info.append(summary, link, pre);
+        if (record.failure) {
+          const error = document.createElement('p');
+          error.className = 'bad';
+          error.textContent = record.failure.message;
+          summary.append(error);
+        }
+        const repeat = document.createElement('button');
+        repeat.textContent = 'Rerun';
+        repeat.disabled = true;
+        repeat.onclick = () => run([{ spec, seed: record.seed, iterations: record.iterations }]);
+        row.append(info, repeat);
+        $('results').append(row);
+        rows.push({ record, row, spec });
+      }
+      function matching() {
+        const base = $('seed').valueAsNumber,
+          iterations = $('iterations').valueAsNumber;
+        return tests
+          .filter(
+            (t) =>
+              (!$('group').value || t.group === $('group').value) &&
+              (!$('renderer').value || t.renderer === $('renderer').value),
+          )
+          .map((spec) => ({
+            spec,
+            seed: caseSeed(base, spec.renderer + spec.seedKey),
+            iterations,
+          }));
+      }
+      function metrics() {
+        const failed = rows.filter((r) => r.record.status === 'bad').length;
+        $('done').textContent = rows.length + ' / ' + report.planned;
+        $('failed').textContent = failed;
+        $('passed').textContent = rows.length - failed;
+        $('elapsed').textContent = (report.ms / 1000).toFixed(2) + ' s';
+        $('progress').value = rows.length;
+      }
+      async function run(queue) {
+        if (running) return;
+        if (!queue.length) {
+          $('status').textContent = 'No scenarios match this mode. Choose another filter.';
+          return;
+        }
+        running = true;
+        aborted = false;
+        rows = [];
+        $('results').replaceChildren();
+        $('filter').value = '';
+        report = {
+          baseSeed: queue.every(
+            (job) =>
+              caseSeed($('seed').valueAsNumber, job.spec.renderer + job.spec.seedKey) === job.seed,
+          )
+            ? $('seed').valueAsNumber
+            : null,
+          iterations: queue[0].iterations,
+          date: new Date().toISOString(),
+          browser: navigator.userAgent,
+          dpr: devicePixelRatio,
+          viewport: [innerWidth, innerHeight],
+          planned: queue.length,
+          ms: 0,
+          results: [],
+        };
+        $('progress').max = queue.length;
+        metrics();
+        for (const element of $('settingsForm').elements)
+          element.disabled = element.id !== 'cancel';
+        const start = performance.now();
+        try {
+          await loaded;
+          if (preview.getBoundingClientRect().top >= innerHeight)
+            preview.scrollIntoView({ block: 'center' });
+          if (!preview.contentWindow.TinyDices) throw Error('Library missing. Run npm run build.');
+          for (const job of queue) {
+            if (aborted) break;
+            const { spec, seed, iterations } = job;
+            $('current').textContent = labels[spec.renderer] + ' · ' + spec.group;
+            $('status').textContent = spec.name;
+            if (rows.length % 6 === 0 || spec.group === motion) await frame();
+            if (aborted) break;
+            const record = await execute(spec, seed, iterations);
+            if (aborted) break;
+            report.results.push(record);
+            append(record, spec);
+            filter();
+            report.ms = Math.round(performance.now() - start);
+            metrics();
+          }
+          report.aborted = aborted;
+          report.checks = report.results.reduce((sum, r) => sum + r.checks, 0);
+          $('status').textContent = aborted
+            ? 'Run stopped. Partial report available.'
+            : $('failed').textContent === '0'
+              ? `Passed · ${report.checks} checks completed.`
+              : 'Run completed with failures. See details below.';
+          $('current').textContent = 'Preview after run';
+          preview.contentDocument.body.replaceChildren();
+          const demo = new preview.contentWindow.TinyDices(
+            preview.contentDocument.body.appendChild(preview.contentDocument.createElement('div')),
+            undefined,
+            { renderer: queue[0].spec.renderer === 'css' ? 'css' : 'canvas' },
+          );
+          demo.roll('d6,d12,d20').forEach((d) => d.stop());
+        } catch (e) {
+          $('status').textContent = e.message;
+          report.error = e.message;
+        } finally {
+          running = false;
+          for (const control of $('settingsForm').elements) control.disabled = false;
+          $('cancel').disabled = true;
+          $('retry').disabled = !rows.some((r) => r.record.failure);
+          $('download').disabled = false;
+          for (const button of $('results').querySelectorAll('button')) button.disabled = false;
+        }
+      }
+      $('settingsForm').onsubmit = (e) => {
+        e.preventDefault();
+        run(matching());
+      };
+      $('cancel').onclick = () => {
+        aborted = true;
+        $('status').textContent = 'Stopping…';
+      };
+      $('retry').onclick = () =>
+        run(
+          rows
+            .filter((r) => r.record.failure)
+            .map(({ spec, record }) => ({
+              spec,
+              seed: record.seed,
+              iterations: record.iterations,
+            })),
+        );
+      $('download').onclick = () => {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(
+          new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }),
+        );
+        link.download = 'tinydices-' + Date.now() + '.json';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      };
+      const params = new URLSearchParams(location.search);
+      const replay = tests.find(
+        (t) =>
+          (t.name === params.get('name') || t.seedKey === params.get('name')) &&
+          t.renderer === params.get('renderer'),
+      );
+      const seed = Number(params.get('seed')),
+        iterations = Number(params.get('iterations'));
+      if (
+        replay &&
+        Number.isInteger(seed) &&
+        seed >= 0 &&
+        seed <= 4294967295 &&
+        Number.isInteger(iterations) &&
+        iterations >= 1 &&
+        iterations <= 500
+      ) {
+        $('iterations').value = iterations;
+        run([{ spec: replay, seed, iterations }]);
+      } else run(matching());
+    </script>
+  </body>
+</html>
