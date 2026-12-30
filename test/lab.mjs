@@ -18,6 +18,8 @@ for (const i of document.querySelectorAll('[data-icon]'))
     icons[i.dataset.icon] +
     '"/></svg>';
 function tabs(group, id) {
+  if (group === 'settings')
+    $('launchLabel').textContent = id === 'builder' ? 'Save & roll' : 'Roll dice';
   for (const b of $(group).querySelectorAll('button')) {
     const active = b.dataset.tab === id;
     b.classList.toggle('active', active);
@@ -56,9 +58,7 @@ function configure() {
   for (const d of Object.values(engines)) {
     d.canvasInteraction = $('interaction').checked;
     d.canvasPolyhedra = $('polyhedra').checked;
-    d.canvasModels = Array.from(document.querySelectorAll('input[name=model]:checked'), (el) =>
-      Number(el.value),
-    );
+    d.canvasModels = Array.from(document.querySelectorAll('input[name=model]:checked'), modelId);
     d.maxValue = $('max').valueAsNumber;
     d.allowZero = $('zero').checked;
     d.stopTime = $('duration').valueAsNumber;
@@ -208,6 +208,7 @@ function create() {
   engines = {};
   for (const renderer of ['css', 'canvas', 'auto']) {
     const d = new TinyDices($(renderer), undefined, { renderer });
+    for (const [name, mesh] of customMeshes) d.registerCanvasModel(name, mesh);
     engines[renderer] = d;
   }
   $('launch').disabled = false;
@@ -461,7 +462,7 @@ function launch(preview = false) {
 }
 $('config').onsubmit = (e) => {
   e.preventDefault();
-  safe(launch)();
+  safe($('builder').hidden ? launch : saveMesh)();
 };
 $('stop').onclick = () => finish(true);
 $('clear').onclick = clear;
@@ -473,6 +474,7 @@ $('erase').onclick = () => {
 };
 $('reset').onclick = () => {
   $('config').reset();
+  editMesh('');
   $('fill').disabled = false;
   image = null;
   $('imageStatus').textContent = '';
@@ -499,11 +501,12 @@ const packs = TinyDices.canvasModelPacks;
 function rollModels(models) {
   if (primary().destroyed) throw Error('Recreate the instances in the API tab.');
   $('polyhedra').checked = true;
-  for (const input of $('modelFilters').querySelectorAll('input'))
-    input.checked = models.includes(Number(input.value));
-  $('expression').value = models.join(',');
+  for (const input of document.querySelectorAll('input[name=model]'))
+    input.checked = models.includes(modelId(input));
+  const sizes = models.map((id) => (typeof id === 'number' ? id : meshCount(customMeshes.get(id))));
+  $('expression').value = sizes.join(',');
   $('operation').value = 'roll';
-  if (models.length === 1) $('max').value = models[0];
+  if (models.length === 1) $('max').value = sizes[0];
   sync();
   selectMode('canvas');
   launch();
@@ -511,7 +514,7 @@ function rollModels(models) {
 function modelButton(parent, title, models) {
   const button = el('button', title);
   button.type = 'button';
-  button.title = models.map((n) => 'D' + n).join(', ');
+  button.title = typeof models[0] === 'string' ? title : models.map((n) => 'D' + n).join(', ');
   button.onclick = safe(() => rollModels(models));
   $(parent).append(button);
 }
@@ -537,6 +540,137 @@ for (const n of packs.all) {
   label.append(input);
   $('modelFilters').append(label);
 }
+function solid(shape, sides, height) {
+  if (!Number.isInteger(sides) || sides < 3 || sides > 64 || !(height > 0 && height <= 100))
+    throw Error('Use 3–64 base sides and a height above 0 up to 100.');
+  const ring = Array.from({ length: sides }, (_, i) => i);
+  const vertices = ring.map((i) => {
+    const angle = (2 * Math.PI * i) / sides;
+    return [Number(Math.cos(angle).toFixed(8)), 0, Number(Math.sin(angle).toFixed(8))];
+  });
+  const faces = [];
+  if (shape === 'Prism') {
+    vertices.push(...vertices.map(([x, , z]) => [x, height, z]));
+    for (const i of ring) {
+      const next = (i + 1) % sides;
+      faces.push([i, next, next + sides, i + sides]);
+    }
+    faces.push(
+      ring,
+      ring.map((i) => i + sides),
+    );
+  } else {
+    const double = shape === 'Bipyramid';
+    vertices.push([0, double ? height / 2 : height, 0]);
+    if (double) vertices.push([0, -height / 2, 0]);
+    for (const i of ring) {
+      const next = (i + 1) % sides;
+      faces.push([i, next, sides]);
+      if (double) faces.push([i, next, sides + 1]);
+    }
+    if (!double) faces.push(ring);
+  }
+  return { vertices, faces };
+}
+
+const customMeshes = new Map([
+  ['Tetrahedron', solid('Pyramid', 3, Math.SQRT2)],
+  ['Pyramid', solid('Pyramid', 4, 1.4)],
+  ['Crystal', solid('Bipyramid', 5, 4)],
+  ['Barrel', { ...solid('Prism', 8, 2.6), labelCount: 8 }],
+]);
+const meshCount = (mesh) => mesh.labelCount ?? mesh.faces.length;
+const modelId = (input) => (input.dataset.custom ? input.value : Number(input.value));
+
+function editMesh(name) {
+  const mesh = customMeshes.get(name);
+  $('meshName').value = name;
+  $('meshList').value = name;
+  $('deleteMesh').disabled = !mesh;
+  $('error').textContent = '';
+  writeGeometry(mesh ?? solid('Prism', 5, 2));
+}
+
+function writeGeometry(mesh) {
+  // Keep each vertex or face on one line in the narrow editor.
+  const rows = (items) => items.map((row) => '    ' + JSON.stringify(row)).join(',\n');
+  const count = mesh.labelCount === undefined ? '' : ',\n  "labelCount": ' + mesh.labelCount;
+  $('meshData').value = `{
+  "vertices": [
+${rows(mesh.vertices)}
+  ],
+  "faces": [
+${rows(mesh.faces)}
+  ]${count}
+}`;
+  $('meshData').scrollTop = 0;
+}
+
+function showMeshes(selected) {
+  const checked = new Set(Array.from($('customFilters').querySelectorAll(':checked'), modelId));
+  $('customDice').replaceChildren();
+  $('customFilters').replaceChildren();
+  $('meshList').replaceChildren(new Option('New model', ''));
+  for (const [name, mesh] of customMeshes) {
+    const title = name + ' · D' + meshCount(mesh);
+    modelButton('customDice', title, [name]);
+    $('meshList').add(new Option(title, name));
+    const label = el('label', title);
+    label.className = 'switch';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.name = 'model';
+    input.dataset.custom = 'true';
+    input.value = name;
+    input.checked = checked.has(name);
+    label.append(input);
+    $('customFilters').append(label);
+  }
+  editMesh(selected);
+}
+
+function saveMesh() {
+  if (primary().destroyed) throw Error('Recreate the instances in the API tab.');
+  const name = $('meshName').value.trim();
+  if (!name) throw Error('Enter a name for your model.');
+  if (customMeshes.has(name) && name !== $('meshList').value)
+    throw Error('That name is in use. Choose a new name or select the existing model.');
+  const mesh = JSON.parse($('meshData').value);
+  if (!Array.isArray(mesh?.vertices) || !Array.isArray(mesh?.faces))
+    throw Error('Geometry needs both a "vertices" array and a "faces" array.');
+  // Validate the draft before replacing any live registration.
+  new TinyDices().registerCanvasModel(name, mesh);
+  for (const d of Object.values(engines)) {
+    d.removeCanvasModel(name);
+    d.registerCanvasModel(name, mesh);
+  }
+  customMeshes.set(name, mesh);
+  showMeshes(name);
+  rollModels([name]);
+}
+$('meshList').onchange = () => editMesh($('meshList').value);
+$('openMaker').onclick = () => {
+  editMesh('');
+  tabs('settings', 'builder');
+};
+$('duplicateMesh').onclick = () => {
+  $('meshList').value = '';
+  $('deleteMesh').disabled = true;
+  $('meshName').value = ($('meshName').value || 'Model') + ' copy';
+  $('meshName').select();
+};
+$('deleteMesh').onclick = () => {
+  const name = $('meshList').value;
+  for (const d of Object.values(engines)) d.removeCanvasModel(name);
+  customMeshes.delete(name);
+  showMeshes('');
+};
+$('generateMesh').onclick = safe(() => {
+  const mesh = solid($('solid').value, Number($('sides').value), Number($('heightRatio').value));
+  writeGeometry(mesh);
+});
+showMeshes('Tetrahedron');
+
 function parseLabels(input) {
   const labels = input.split(/[,\n]/).map((s) => s.trim());
   if (labels.some((s) => !s))

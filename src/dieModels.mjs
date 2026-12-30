@@ -282,3 +282,86 @@ export function geometry(count) {
 export function rotate(p, axes) {
   return axes[0].map((_, i) => p[0] * axes[0][i] + p[1] * axes[1][i] + p[2] * axes[2][i]);
 }
+
+/**
+ * A closed convex solid. Faces list zero-based vertex indices in perimeter
+ * order. The first face shows the result. Optional trailing faces stay blank.
+ * @typedef {{vertices:readonly (readonly number[])[], faces:readonly (readonly number[])[], labelCount?:number}} CanvasMesh
+ * @typedef {{name:string, count:number, faces:Face[]}} CustomModel
+ */
+
+/**
+ * Normalize a mesh once at registration. The renderer culls back faces,
+ * so each face must bound the entire solid on its inner side.
+ * @param {string} name
+ * @param {CanvasMesh} mesh
+ * @returns {CustomModel}
+ */
+export function buildCustomModel(name, mesh) {
+  const { vertices, faces, labelCount = faces.length } = mesh;
+  if (
+    !Array.isArray(vertices) ||
+    vertices.length < 4 ||
+    !Array.isArray(faces) ||
+    faces.length < 4 ||
+    !Number.isInteger(labelCount) ||
+    labelCount < 1 ||
+    labelCount > faces.length
+  )
+    throw new TypeError('Expected a solid with a valid labelCount.');
+  const origin = [0, 0, 0];
+  for (const point of vertices) {
+    if (!Array.isArray(point) || point.length !== 3 || !Array.from(point).every(Number.isFinite))
+      throw new TypeError('Expected finite XYZ vertices.');
+    for (let i = 0; i < 3; i++) origin[i] += point[i] / vertices.length;
+  }
+  const offsets = vertices.map((p) => sub([...p], origin));
+  const radius = offsets.reduce((r, p) => Math.max(r, Math.hypot(...p)), 0);
+  if (!Number.isFinite(64 / radius)) throw new RangeError('Invalid mesh radius.');
+  const points = offsets.map((p) => scale(p, 64 / radius));
+  const epsilon = 1e-6;
+  const edges = new Map();
+  const surfaces = Array.from(faces, (indices) => {
+    if (!Array.isArray(indices) || indices.length < 3 || new Set(indices).size !== indices.length)
+      throw new TypeError('Expected at least three distinct indices per face.');
+    const corners = Array.from(indices, (index, i) => {
+      if (!Number.isInteger(index) || !points[index]) throw new RangeError('Invalid vertex index.');
+      const next = indices[(i + 1) % indices.length];
+      const key = index < next ? index + '/' + next : next + '/' + index;
+      edges.set(key, (edges.get(key) ?? 0) + 1);
+      return points[index];
+    });
+    const [a, b, c] = corners;
+    const axis = cross(sub(b, a), sub(c, a));
+    const normal = unit(dot(axis, a) < 0 ? scale(axis, -1) : axis);
+    const depth = dot(normal, a);
+    if (
+      !(depth > epsilon) ||
+      corners.some((p) => Math.abs(dot(normal, p) - depth) > epsilon) ||
+      points.some((p) => dot(normal, p) > depth + epsilon)
+    )
+      throw new RangeError('Expected planar faces on a convex solid.');
+    const center = [0, 1, 2].map((i) => corners.reduce((sum, p) => sum + p[i], 0) / corners.length);
+    const v = unit(sub(center, a));
+    const u = cross(v, normal);
+    let clearance = Infinity;
+    const polygon = corners.map((p, i) => {
+      const edge = sub(corners[(i + 1) % corners.length], p);
+      const inward = unit(cross(normal, edge));
+      const distance = dot(inward, sub(center, p));
+      if (
+        !(Math.abs(distance) > epsilon) ||
+        corners.some((q) => dot(inward, sub(q, p)) * Math.sign(distance) < -epsilon)
+      )
+        throw new RangeError('Expected convex faces in perimeter order.');
+      clearance = Math.min(clearance, Math.abs(distance));
+      const local = sub(p, center);
+      return [dot(local, u), dot(local, v)];
+    });
+    const size = polygon.reduce((s, [x, y]) => Math.max(s, 2 * Math.abs(x), 2 * Math.abs(y)), 0);
+    return { normal, center, u, v, polygon, clearance, size };
+  });
+  for (const uses of edges.values())
+    if (uses !== 2) throw new RangeError('Each edge must join two faces.');
+  return { name, count: labelCount, faces: alignFaces(surfaces) };
+}

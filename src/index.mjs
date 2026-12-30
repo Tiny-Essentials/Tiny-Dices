@@ -1,6 +1,6 @@
 import { uploadFaceImage, watchFaceImage } from './faceImage.mjs';
-import { canvasModelPacks, models } from './dieModels.mjs';
-/** @typedef {import('./dieModels.mjs').CanvasModel} CanvasModel */
+import { buildCustomModel, canvasModelPacks, models } from './dieModels.mjs';
+/** @typedef {import('./dieModels.mjs').CanvasModel | string} CanvasModel */
 import { canUseCanvas, createCanvasDie, spinOptions } from './canvas.mjs';
 import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
 import TinySimpleDice from './tiny-modules/libs/TinySimpleDice.mjs';
@@ -13,7 +13,7 @@ import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
  * @property {import('./canvas.mjs').CanvasSpinOptions} [canvasSpin] Defaults for new infinite Canvas rolls.
  * @property {boolean} [canvasInteraction=true] Drag settled Canvas dice to inspect other faces.
  * @property {boolean} [canvasPolyhedra=true] Select from the allowed Canvas models.
- * @property {readonly CanvasModel[]} [canvasModels] Allowed model sizes, including the cube. Defaults to all.
+ * @property {readonly import("./dieModels.mjs").CanvasModel[]} [canvasModels] Allowed model sizes, including the cube. Defaults to all.
  * @property {number} [maxValue=0] Default inclusive maximum.
  * @property {boolean} [allowZero=false] Allow zero on rolls.
  */
@@ -158,7 +158,39 @@ class TinyDices {
   /** @type {readonly CanvasModel[]} */
   #canvasModels = models;
 
-  /** Sorted, deduplicated model sizes. @returns {readonly CanvasModel[]} */
+  /** @type {Map<string, import('./dieModels.mjs').CustomModel>} */
+  #customModels = new Map();
+
+  /**
+   * Register a named convex mesh on this instance. Include its name in
+   * canvasModels to select it. Names must be unique and nonnumeric.
+   * @param {string} name
+   * @param {import('./dieModels.mjs').CanvasMesh} mesh
+   */
+  registerCanvasModel(name, mesh) {
+    if (typeof name !== 'string' || !name.trim() || name.trim() !== name ||
+        !Number.isNaN(Number(name)) || this.#customModels.has(name))
+      throw new TypeError('Expected a unique, nonnumeric Canvas model name.');
+    this.#customModels.set(name, buildCustomModel(name, mesh));
+  }
+
+  /**
+   * Remove a registered mesh from future rolls and the active filter.
+   * @param {string} name
+   * @returns {boolean} Whether the model existed.
+   */
+  removeCanvasModel(name) {
+    if (!this.#customModels.delete(name)) return false;
+    this.#canvasModels = Object.freeze(this.#canvasModels.filter((id) => id !== name));
+    return true;
+  }
+
+  /** @param {CanvasModel} id */
+  #modelSize(id) {
+    return typeof id === 'number' ? id : this.#customModels.get(id)?.count ?? 0;
+  }
+
+  /** Allowed sizes and registered names, sorted by label count. @returns {readonly CanvasModel[]} */
   get canvasModels() {
     return this.#canvasModels;
   }
@@ -169,16 +201,20 @@ class TinyDices {
       this.#canvasModels = models;
       return;
     }
-    if (!Array.isArray(value) || value.some((n) => !models.includes(n)))
-      throw new TypeError(`Expected an array of Canvas models (${models.join(', ')}).`);
-    this.#canvasModels = Object.freeze(models.filter((n) => value.includes(n)));
+    if (!Array.isArray(value) || Array.from(value).some((id) =>
+      typeof id === 'string' ? !this.#customModels.has(id) : !models.includes(id)))
+      throw new TypeError('Expected built-in Canvas sizes or registered model names.');
+    this.#canvasModels = Object.freeze([...new Set(value)].sort((a, b) => this.#modelSize(a) - this.#modelSize(b)));
   }
 
-  /** @param {number} max @returns {CanvasModel} */
+  /** @param {number} max */
   #canvasModel(max) {
     if (!this.canvasPolyhedra) return 6;
     const allowed = this.#canvasModels;
-    return allowed.find((n) => n >= max) ?? allowed[allowed.length - 1] ?? 6;
+    const largest = allowed[allowed.length - 1] ?? 6;
+    const target = Math.min(max, this.#modelSize(largest));
+    const id = allowed.find((n) => this.#modelSize(n) >= target) ?? largest;
+    return typeof id === 'string' ? this.#customModels.get(id) ?? 6 : id;
   }
 
   /** Built-in renderer for newly created dice. */
@@ -932,7 +968,7 @@ class TinyDices {
         // A real context can still fail to allocate after the capability probe.
         if (!view) this.#automaticRenderer = 'css';
       }
-      const faceCount = view ? model : 6;
+      const faceCount = view ? (typeof model === 'number' ? model : model.count) : 6;
       const reuseFaces =
         prior?.max === max && prior.sequence.length === faceCount &&
         (prior.labels === labels || (labels && labels.every((label, i) => prior.labels?.[i] === label)));
@@ -1200,6 +1236,8 @@ class TinyDices {
     this.#textSkin = null;
     this.#borderSkin = null;
 
+    this.#customModels.clear();
+    this.#canvasModels = models;
     this.#destroyed = true;
   }
 }

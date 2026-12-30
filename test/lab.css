@@ -795,3 +795,50 @@ pre {
   height: 22px;
   padding: 0;
 }
+
+#settings {
+  justify-content: space-between;
+  gap: 6px;
+  padding-inline: 14px;
+}
+#settings button {
+  font-size: 13px;
+}
+#customDice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+#customDice button {
+  padding: 7px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+#customFilters,
+#builder details[open] {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+#builder summary {
+  cursor: pointer;
+}
+#builder,
+#builder label,
+#builder select {
+  min-width: 0;
+}
+#meshData {
+  min-width: 0;
+  width: 100%;
+  padding: 10px;
+  resize: vertical;
+  background: #11141d;
+  color: inherit;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  font:
+    12px/1.5 ui-monospace,
+    monospace;
+}

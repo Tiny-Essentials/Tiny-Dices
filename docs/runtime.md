@@ -84,6 +84,30 @@ Both CSS and Canvas display the saved outcomes without sampling them again.
 Use the original numeric range and preserve label order because the text
 index counts from zero and distinguishes repeated labels.
 
+## Register a custom Canvas model
+
+Register a mesh on the instance that will draw it, then select its name
+in `canvasModels`. Registration alone leaves the current selection intact.
+
+```js
+const dice = new TinyDices(document.getElementById('dice'), undefined, {
+  renderer: 'canvas',
+});
+dice.registerCanvasModel('tetra', {
+  vertices: [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]],
+  faces: [[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]],
+});
+dice.canvasModels = ['tetra', 6, 20];
+dice.roll([4, 6]); // Tetrahedron and cube
+dice.removeCanvasModel('tetra'); // Future rolls use [6, 20]
+```
+
+Use a closed convex solid. Each face lists zero-based XYZ vertex indices
+in perimeter order. The first face displays the result. By default every
+face carries a label. Set `labelCount` on the mesh to label only the first
+N faces. Selection uses this count, with ties going to the first entry
+in the filter. Numeric and text outcomes keep their original range.
+
 ## Rendering and lifetime
 
 - The default renderer is `auto`. Inspect `dice.resolvedRenderer` for the

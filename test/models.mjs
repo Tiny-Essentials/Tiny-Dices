@@ -44,3 +44,45 @@ for (const group of Object.values(packs)) {
 }
 dice.canvasModels = [...packs.prisms, ...packs.coin];
 assert.deepEqual(dice.canvasModels, [2, 3, 5, 7, 9]);
+
+const tetra = {
+  vertices: [
+    [1, 1, 1],
+    [1, -1, -1],
+    [-1, 1, -1],
+    [-1, -1, 1],
+  ],
+  faces: [
+    [0, 1, 2],
+    [0, 1, 3],
+    [0, 2, 3],
+    [1, 2, 3],
+  ],
+};
+dice.registerCanvasModel('tetra', tetra);
+dice.registerCanvasModel('pair', { ...tetra, labelCount: 2 });
+assert.throws(() => dice.registerCanvasModel('tetra', tetra), TypeError);
+assert.throws(() => dice.registerCanvasModel('6', tetra), TypeError);
+assert.throws(() => {
+  new TinyDices().canvasModels = ['tetra'];
+}, TypeError);
+for (const invalid of [
+  { labelCount: 5 },
+  { labelCount: 0 },
+  { vertices: [[Infinity, 0, 0], ...tetra.vertices.slice(1)] },
+  { faces: [[0, 1, 4], ...tetra.faces.slice(1)] },
+  { faces: [[0, 1, 2], ...tetra.faces.slice(1, 3), [0, 1, 2]] },
+])
+  assert.throws(() => dice.registerCanvasModel('invalid', { ...tetra, ...invalid }));
+dice.canvasModels = [6, 'tetra', 'pair', 2, 'tetra'];
+assert.deepEqual(dice.canvasModels, ['pair', 2, 'tetra', 6]);
+assert.ok(Object.isFrozen(dice.canvasModels));
+assert.equal(dice.removeCanvasModel('tetra'), true);
+assert.equal(dice.removeCanvasModel('tetra'), false);
+assert.deepEqual(dice.canvasModels, ['pair', 2, 6]);
+assert.throws(() => {
+  dice.canvasModels = ['tetra'];
+}, TypeError);
+dice.registerCanvasModel('tetra', tetra);
+dice.canvasModels = undefined;
+assert.deepEqual(dice.canvasModels, packs.all);

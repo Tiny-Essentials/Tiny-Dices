@@ -36,6 +36,27 @@ to revisit a list or expression. **Simulator** samples 100, 1,000 or 10,000
 rolls without changing the preview or history. The chart shows observed
 frequencies for that sample.
 
+## Build a custom Canvas die
+
+Choose **Roll → Custom dice** to try a tetrahedron, square pyramid, crystal
+or barrel. Each button switches to Canvas and selects just that model.
+The barrel has eight numbered sides and two blank caps.
+
+1. Open **3D Maker** and choose a saved model. Select **Duplicate** to
+   keep the original, or choose **New model** and enter a name.
+2. Expand **Generate a solid**. Pick a prism, pyramid or bipyramid, set the
+   base sides and height relative to a unit radius, then choose **Replace
+   geometry** to update the draft.
+3. Edit the [mesh JSON](rendering.md#register-a-custom-canvas-model) directly
+   for other convex shapes. Copy it to reuse the model in your project.
+4. Choose **Save & roll**. Stop the die and drag it to inspect the faces.
+   Invalid drafts leave the saved version intact.
+5. Use **Appearance → Allowed Canvas models** to combine saved models with
+   built-in sizes. **Remove** deletes the selected model from future rolls.
+
+Models stay in memory when you recreate instances. Reloading the page
+restores the four examples and discards your edits.
+
 ## Manual animation checks
 
 Select **Try 3 infinite dice** in **Spin controls**. Use **Stop next** to

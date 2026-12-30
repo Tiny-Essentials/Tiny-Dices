@@ -28,7 +28,8 @@
         </div>
         <div class="tabs" id="settings">
           <button data-tab="roll" class="active">Roll</button
-          ><button data-tab="skin">Appearance</button><button data-tab="tools">API</button>
+          ><button data-tab="skin">Appearance</button><button data-tab="builder">3D Maker</button
+          ><button data-tab="tools">API</button>
         </div>
         <form id="config">
           <section id="roll">
@@ -42,6 +43,11 @@
               <div class="model-options" id="modelGroups"></div>
               <div id="singleModels"></div>
             </details>
+            <div class="line">
+              <strong>Custom dice</strong>
+              <button type="button" class="link" id="openMaker">Create a model</button>
+            </div>
+            <div id="customDice"></div>
             <div class="line">
               <label for="expression" id="inputLabel">Expression or list</label>
               <button type="button" class="link" id="browse">Browse examples</button>
@@ -94,6 +100,36 @@
             <input type="range" id="duration" min="100" max="6000" step="100" value="2000" />
             <label class="switch">Infinite spin<input type="checkbox" id="infinite" /></label>
           </section>
+          <section id="builder" hidden>
+            <label>Saved models<select id="meshList"></select></label>
+            <div class="pair">
+              <button type="button" id="duplicateMesh">Duplicate</button>
+              <button type="button" id="deleteMesh">Remove</button>
+            </div>
+            <label>Model name<input id="meshName" maxlength="40" /></label>
+            <details>
+              <summary>Generate a solid</summary>
+              <label
+                >Shape<select id="solid">
+                  <option>Prism</option>
+                  <option>Pyramid</option>
+                  <option>Bipyramid</option>
+                </select></label
+              >
+              <div class="pair">
+                <label>Base sides<input id="sides" inputmode="numeric" value="5" /></label>
+                <label>Height<input id="heightRatio" inputmode="decimal" value="2" /></label>
+              </div>
+              <button type="button" id="generateMesh">Replace geometry</button>
+            </details>
+            <label for="meshData">Geometry · JSON</label>
+            <textarea id="meshData" rows="10" spellcheck="false" wrap="off"></textarea>
+            <small
+              >Each face lists vertex indices starting at 0. The first face shows the result. Set
+              labelCount to leave trailing faces blank.</small
+            >
+            <small>Saved for this page session. Drag a stopped Canvas die to inspect it.</small>
+          </section>
           <section id="skin" hidden>
             <label class="switch"
               >Drag Canvas dice to inspect<input id="interaction" type="checkbox" checked
@@ -106,6 +142,7 @@
               <summary>Allowed Canvas models</summary>
               <small>Clear all for cubes. Changes apply on the next roll.</small>
               <div class="model-options" id="modelFilters"></div>
+              <div id="customFilters"></div>
             </details>
             <label
               >Face background<input
@@ -171,7 +208,8 @@
           </section>
           <p role="alert" id="error"></p>
           <div class="actions">
-            <button class="primary" id="launch"><i data-icon="dice"></i>Roll dice</button
+            <button class="primary" id="launch">
+              <i data-icon="dice"></i><span id="launchLabel">Roll dice</span></button
             ><button type="button" id="stop" title="Stop animation" aria-label="Stop animation">
               <i data-icon="stop"></i>
             </button>

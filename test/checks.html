@@ -1455,6 +1455,35 @@
       }
       scenario(
         visuals,
+        'Custom Canvas meshes',
+        ({ make, equal }) => {
+          const d = make('canvas');
+          const mesh = {
+            vertices: [[1,1,1], [1,-1,-1], [-1,1,-1], [-1,-1,1]],
+            faces: [[0,1,2], [0,1,3], [0,2,3], [1,2,3]],
+          };
+          d.registerCanvasModel('tetra', mesh);
+          d.canvasModels = [6, 'tetra'];
+          const die = d.insertDiceElement(4, 4, false, true);
+          equal(d.diceArea.querySelector('canvas').dataset.model, 'tetra', 'Custom selection');
+          d.removeCanvasModel('tetra');
+          die.stop();
+          equal(die.sequence[0], 4, 'Removed model finishes');
+          equal(die.sequence.length, 4, 'Four labels');
+          const [cube] = d.roll([4], false, true);
+          cube.stop();
+          equal(cube.sequence.length, 6, 'Remaining model');
+          d.registerCanvasModel('tetra', { ...mesh, labelCount: 2 });
+          d.canvasModels = ['tetra'];
+          const text = d.replaceDice(() => d.rollText(['A', 'B'], true, 1));
+          text.stop();
+          equal(text.sequence.length, 2, 'Two blank faces');
+          equal(text.result, 'B', 'Replayed label');
+        },
+        'canvas',
+      );
+      scenario(
+        visuals,
         'Canvas model thresholds, filters and full result range',
         ({ make, equal, check, rejects }) => {
           const d = make('canvas');

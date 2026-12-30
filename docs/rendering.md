@@ -99,6 +99,42 @@ face shows the result when the die stops. Use `updateDicesSkin()` after changing
 colors, gradients, borders or face images. Canvas approximates CSS borders and gradients.
 Use `clearDiceArea()` or `destroy()` to cancel active animations.
 
+## Register a custom Canvas model
+
+Register a mesh on the instance that will draw it, then select its name
+in `canvasModels`. Registration alone leaves the current selection intact.
+
+```js
+const dice = new TinyDices(document.getElementById('dice'), undefined, {
+  renderer: 'canvas',
+});
+dice.registerCanvasModel('tetra', {
+  vertices: [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]],
+  faces: [[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]],
+});
+dice.canvasModels = ['tetra', 6, 20];
+dice.roll([4, 6]); // Tetrahedron and cube
+dice.removeCanvasModel('tetra'); // Future rolls use [6, 20]
+```
+
+Use a closed convex solid. Each face lists zero-based XYZ vertex indices
+in perimeter order. The first face displays the result. By default every
+face carries a label. Set `labelCount` on the mesh to label only the first
+N faces. Selection uses this count, with ties going to the first entry
+in the filter. Numeric and text outcomes keep their original range.
+
+The renderer centers and scales the vertices automatically. Use finite
+coordinates, planar convex faces and exactly two faces per edge. Either
+winding direction works. Registration computes a snapshot, so editing the
+input arrays later has no effect.
+
+Use a unique nonnumeric name without surrounding whitespace. Different
+instances can reuse names. To replace a mesh, remove it, register the
+new geometry and select the name again. `removeCanvasModel(name)` returns
+false for unknown names. Existing dice keep their geometry until disposal.
+Setting `canvasModels` to `undefined` restores the built-in pack and keeps
+registrations available. CSS always draws cubes.
+
 ## Inspecting a Canvas die
 
 After a roll stops, press and drag a die with a mouse, finger or pen to
