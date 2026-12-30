@@ -5,6 +5,8 @@ One class, `TinyDices`, supports headless rolls, CSS cubes and transparent Canva
 rendering. Start with [README.md](README.md) for user examples and
 [docs/runtime.md](docs/runtime.md) for the short integration guide.
 
+Follow [SECURITY.md](SECURITY.md) for private vulnerability reporting. Keep this policy at the repository root, outside `dist/`.
+
 ## Find the code
 
 | Task | Start here | Related checks |

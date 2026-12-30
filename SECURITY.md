@@ -1,45 +1,58 @@
-# 🔐 Security Policy
+# Tiny Dices security policy
 
-## 🛠 Supported Versions
+## Report a vulnerability privately
 
-We provide security updates for the latest published version of this package:
+Email [tiny@tiny@pony.house](mailto:tiny@tiny@pony.house) or use **Report a vulnerability**
+on the [GitHub Security page](https://github.com/Tiny-Essentials/Tiny-Dices/security)
+if the option is available.
 
-| Version        | Supported |
-|----------------|-----------|
-| latest (`npm`) | ✅        |
-| older versions | ❌        |
+Please keep the details out of public issues, pull requests and discussions
+until the maintainers have had an opportunity to investigate and release a fix.
+If you are using an automated agent, review its findings and remove sensitive
+information before sharing a report.
 
-If you’re using an older version, we highly recommend updating to the latest version available on [npm](https://www.npmjs.com/package/tiny-dices).
+Include the following information when available.
 
----
+- The affected `tiny-dices` version or commit. For a standalone build, look
+  for the `version` field in `api.json` beside the JavaScript files.
+- The environment, including Node.js or browser version, module format and
+  renderer. For `auto`, include the value of `dice.resolvedRenderer`.
+- A minimal example with synthetic inputs, the steps to reproduce the issue,
+  and the expected and observed behavior.
+- The impact, the conditions required to trigger it and any known workaround.
+- Your preferred credit or a request for anonymity.
 
-## 📣 Reporting a Vulnerability
+Remove credentials, cookies, private game data and personal information from
+logs and screenshots. Use an environment you control to reproduce the issue.
 
-If you discover any security vulnerability in **tiny-dices**, **please report it responsibly and privately**.
+## Supported versions
 
-To report a vulnerability, use one of the following methods:
+Only the [latest release on npm](https://www.npmjs.com/package/tiny-dices)
+receives security updates. If you use an older release, upgrade to the latest
+version. If upgrading is difficult, include your current version in the report.
 
-- 📧 **Email:** `tiny@puddy.club`
-- 🛡️ **GitHub Security Advisories:** Use the "Report a vulnerability" feature on the repository page.
+## Response and disclosure
 
-We ask you **not to disclose vulnerabilities publicly** before we have had a chance to investigate and release a fix.
+We aim to respond to valid reports within **72 hours** and to release a fix
+within **7 working days**, depending on impact and complexity. These are targets.
 
-We aim to respond to valid reports within **72 hours** and will try to release a fix within **7 working days**, depending on complexity and impact.
+Maintainers investigate the report privately, prepare and test a patch, and
+release the fix. We may publish a GitHub Security Advisory after release.
+We will credit reporters who request acknowledgment and respect requests
+for anonymity.
 
----
+## Integration considerations
 
-## 📝 Disclosure Process
-
-1. You report a security issue privately.
-2. We confirm the vulnerability and begin internal investigation.
-3. A patch is prepared, tested, and released.
-4. A public disclosure and GitHub Security Advisory may be published.
-5. If you request it, we will credit you as the reporter (unless anonymity is preferred).
-
----
-
-## 🙏 Thank You
-
-Thanks for helping us make **tiny-dices** a safer and more reliable project! 💙  
-Your contribution to open-source security matters.
-
+- **Roll visibility.** The API returns results synchronously. The animated
+  reveal only controls when the result becomes visible on the die. If players
+  must keep an outcome secret until a particular moment, delay sending it to
+  their clients.
+- **Images.** Keep the default image validation for user input.
+  `setBgImg(value, true)` bypasses that validation. Reserve this override for
+  trusted assets. Set application limits on image size and animation complexity.
+- **Text and custom renderers.** Treat player-supplied labels as plain text.
+  Use `textContent` or Canvas `fillText` when displaying them in custom views.
+- **Workload.** Limit user-controlled roll sizes before rendering. The
+  expression parser caps expansion at 1,000 dice, but callers can also pass
+  arrays directly. Choose a lower limit when rendering many animated dice
+  would strain the target device.

@@ -4,6 +4,7 @@
 
 ## Repository
 
+- [Security policy](SECURITY.md) — supported versions and private reporting
 - [Contributor guide](AGENTS.md) — source map, build commands and behavioral constraints
 - [User guide](README.md) — installation, configuration and examples
 - [Integration guide](docs/runtime.md) — runtime behavior and API choices

@@ -7,6 +7,7 @@ const pkg = JSON.parse(await read('../package.json'));
 const api = JSON.parse(await read('../dist/api.json'));
 for (const field of ['name', 'version', 'license', 'repository'])
   assert.equal(api[field], pkg[field]);
+await assert.rejects(access(new URL('../dist/SECURITY.md', import.meta.url)), { code: 'ENOENT' });
 assert.deepEqual(api.canvasModelPacks, TinyDices.canvasModelPacks);
 for (const [key, path] of Object.entries(pkg.exports['.']))
   assert.equal('./dist/' + api.entrypoints[key], path);
