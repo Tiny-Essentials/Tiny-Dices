@@ -2,7 +2,7 @@
 
 Tiny Dices is an English-language JavaScript library for numeric and text dice.
 One class, `TinyDices`, supports headless rolls, CSS cubes and transparent Canvas
-rendering. Start with [README.md](README.md) for user examples and
+rendering. Start with [docs/README.md](docs/README.md) for the API guides and
 [docs/runtime.md](docs/runtime.md) for the short integration guide.
 
 Follow [SECURITY.md](SECURITY.md) for private vulnerability reporting. Keep this policy at the repository root, outside `dist/`.

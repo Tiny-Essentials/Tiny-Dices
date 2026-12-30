@@ -1,136 +1,112 @@
-## 🎲 Dice Rolling
+# Rolling dice and evaluating expressions
 
-Create, roll, and retrieve random dice values dynamically with optional zero-face logic and animation.
+[All guides](README.md)
 
----
+## Choose a method
 
-### 🚀 `roll(perDieInput, canZero, rollInfinity)`
+The examples use a [TinyDices instance](README.md#quick-start). A container
+enables rendering. All methods below also work without a DOM.
 
-This is the **primary method** to trigger a dice roll.  
-It clears all previously rendered dice from the DOM and inserts new ones based on the input configuration.
+| Method | What it does | Return value |
+| --- | --- | --- |
+| `rollNumber(max, canZero)` | Sample a single number without drawing | Number |
+| `rollDice(max, canZero, rollInfinity)` | Append one numeric die | Die |
+| `rollDices(sizes, canZero, rollInfinity)` | Append a batch from an array | Array of dice |
+| `roll(input, canZero, rollInfinity)` | Replace the batch using sizes or notation | Array of dice |
+| `rollExpression(input, canZero, rollInfinity)` | Replace the batch and evaluate arithmetic | Object with `dice`, `final` and `steps` |
+| `rollText(labels, rollInfinity, index)` | Append a text die or replay a slot | Text die |
 
-```js
-const results = dice.roll("6, 10, 12", false, true);
-```
-
-| Param | Type | Description |
-|--------|----------------------|----------------------------|
-| `perDieInput` | `string \| number[]` | A comma-separated string or an array of max values per die. |
-| `canZero` | `boolean` | If true, 0 can be a possible result. *(default: false)* |
-| `rollInfinity` | `boolean` | If true, dice spin endlessly. *(default: false)* |
-
-Returns:  
-```ts
-Array<{
-  result: number,                        // front-facing die result
-  sequence: number[]                     // array of 6 values for each face
-  reRollDice: function: number[],        // Function that re-rolls the dice and returns the new sequence
-  stop: function: void,                  // Function that stops the dice rolling
-  stopTimeout: NodeJS.Timeout|null       // Reference to the timeout controlling the dice stop, or null if not set.
-}>
-```
-
-🧹 Automatically resets the current dice area before inserting new cubes.  
-📦 Internally uses `parseRollConfig`, `clearDiceArea`, and `rollDices`.
-
-> ⚠️ **Note:** The `sequence` field will only be available if the HTML output is active.  
-> When rendering is disabled (e.g., during logic-only use), the `sequence` key may be omitted.
-
----
-
-### 🎯 `rollDice(max, canZero, rollInfinity)`
-
-Rolls a **single die**, inserts it into the DOM, and returns the result and its six-face configuration.
+`max` is inclusive. With a positive maximum, the range starts at 1 unless
+`canZero` is true. Set `rollInfinity` to true to wait for a manual stop.
 
 ```js
-const { result, sequence } = dice.rollDice(20, false, true);
+const [first, second] = dice.roll([10, 10], false, true);
+first.stop();
+second.stop();
+dice.roll([4, 8, 6], true); // Include zero on this roll
 ```
 
-| Param | Type | Description |
-|-------|------|-------------|
-| `max` | `number` | Maximum value of the die. |
-| `canZero` | `boolean` | Whether 0 can be rolled. *(default: false)* |
-| `rollInfinity` | `boolean` | If true, the die spins forever. *(default: false)* |
+## Read a die
 
-Returns:  
-```ts
-{
-  result: number,                        // the front-facing result
-  sequence: number[],                    // all 6 face values in die order
-  reRollDice: () => number[],            // Function that re-rolls the dice and returns the new sequence
-  stop: () => void,                      // Function that stops the dice rolling
-  stopTimeout: NodeJS.Timeout|null       // Reference to the timeout controlling the dice stop, or null if not set.
-}
-```
+- `result` is available synchronously. A text die also exposes its `index`.
+- `sequence` holds display values in face order. After stopping, the front
+  face shows `sequence[0]`. Headless dice have an empty sequence.
+- `reRollDice()` shuffles display values. Call a roll method for a new outcome.
+- `stop()` reveals the result and ends the spin. `stopTimeout` is null for
+  infinite spins. See [animation controls](animation.md) for the optional
+  Canvas `spin` controller.
 
-> ⚠️ **Note:** The `sequence` field will only be available if the HTML output is active.  
-> When rendering is disabled (e.g., during logic-only use), the `sequence` key may be omitted.
-
----
-
-### 🎲 `rollDices(perDieData, canZero, rollInfinity)`
-
-Rolls **multiple dice** in one go and inserts them into the DOM.
+## Roll defaults
 
 ```js
-const results = dice.rollDices([6, 8, 10], true);
+const dice = new TinyDices({ maxValue: 20, allowZero: true });
+dice.rollNumber(); // 0–20
+dice.rollDice(6, false); // 1–6 for this roll only
+dice.maxValue = 8;
+dice.allowZero = false;
+dice.roll(); // One d8
+dice.rollExpression('2d6 + 1'); // Uses the expression sizes and the current zero policy
+
+const animated = new TinyDices(container, undefined, { maxValue: 6, allowZero: true });
+animated.roll();
 ```
 
-| Param | Type | Description |
-|--------|--------|-------------|
-| `perDieData` | `number[]` | Array of individual max values for each die. |
-| `canZero` | `boolean` | Whether dice can show 0. *(default: false)* |
-| `rollInfinity` | `boolean` | Whether dice spin infinitely. *(default: false)* |
+The second constructor argument still accepts a custom cube renderer.
+`maxValue` must be a non-negative integer and `allowZero` must be a boolean.
+Defaults are 0 and false. With a zero maximum, `rollNumber()` returns 0 and
+`roll()` without input clears the area. Explicit sizes and zero flags override
+the defaults for that call only.
 
-Returns:  
-```ts
-Array<{
-  result: number,                    // front-facing value of each die
-  sequence: number[],                // the full sequence of six values per die
-  reRollDice: function: number[],        // Function that re-rolls the dice and returns the new sequence
-  stop: function: void,                  // Function that stops the dice rolling
-  stopTimeout: NodeJS.Timeout|null   // Reference to the timeout controlling the dice stop, or null if not set.
-}>
-```
-
-> ⚠️ **Note:** The `sequence` field will only be available if the HTML output is active.  
-> When rendering is disabled (e.g., during logic-only use), the `sequence` key may be omitted.
-
----
-
-### 🎲 `rollNumber(max, canZero)`
-
-Generates a pseudo-random number simulating a dice roll.
+## Dice expressions
 
 ```js
-const num = dice.rollNumber(20, true);
+dice.parseRollConfig('6, 2d8, D20'); // [6, 8, 8, 20]
+dice.roll('2d6 + d4'); // Three animated dice
+
+const { dice: rolls, final, steps } = dice.rollExpression('2d6 + 3, d8 * 2');
+console.log(rolls.map((die) => die.result), final, steps);
 ```
 
-| Param | Type | Description |
-|--------|--------|-------------|
-| `max` | `number` | Maximum roll value. |
-| `canZero` | `boolean` | Whether the result may include 0. |
+`roll()` reads die sizes only. Each standalone number in its comma-separated list is a die size.
+`rollExpression()` uses TinySimpleDice arithmetic, so standalone numbers are constants.
+It sums the subtotals in `steps` and accepts the same `canZero` and `rollInfinity` flags as `roll()`.
+For example, `(d6|d8) + 2` picks one die before rolling. At least one die is required.
 
-Returns: `number`  
-→ A random number:
-- from **1 to `max`** if `canZero` is `false`,
-- from **0 to `max`** if `canZero` is `true`,
-- always `0` if `max <= 0`.
+`parseExpression()` returns grouped `sides`, resolved `modifiers` and expanded `perDieData`.
+Each call resolves choices independently. Dice notation expands to at most 1,000 dice per call.
+TinySimpleDice evaluates arithmetic with `Function`, so a browser policy blocking dynamic code
+will prevent `rollExpression()` from evaluating totals.
 
----
+## RPG text dice
 
-### 🧩 `parseRollConfig(perDieValues)`
-
-Parses user input into a list of per-die configurations.
+Pass one plain-text label per outcome to `rollText()`. Each entry has the same
+chance, so the three Quiet entries below give Quiet a 50% chance.
 
 ```js
-const config = dice.parseRollConfig("6, 8, 20");
+const encounters = ['Quiet', 'Quiet', 'Quiet', 'Tracks', 'Patrol', 'Ambush'];
+const encounter = dice.rollText(encounters);
+console.log(encounter.result, encounter.index); // Label and zero-based slot
+
+// Append a second die and spin until stopped.
+const coin = dice.rollText(['Heads', 'Tails'], true);
+coin.stop();
+console.log(coin.sequence[0]); // Winning label
+
+// Replace the current dice with a new text roll.
+dice.replaceDice(() => dice.rollText(encounters));
 ```
 
-| Param | Type | Description |
-|--------|--------|-------------|
-| `perDieValues` | `string \| number[]` | A comma-separated string or array of max values. |
+Labels must be non-empty strings. Short labels work best on small faces.
+The number of entries selects the Canvas model. CSS uses six visible labels.
+The selected slot always comes from the full list, regardless of the model
+or `allowZero`. Pass a zero-based third argument to replay a specific slot,
+for example `dice.rollText(encounters, false, 5)` for Ambush.
 
-Returns: `number[]` – A clean list of dice sizes (or empty array if invalid).
+The result is available immediately, including in headless mode. Read
+`sequence` after stopping for the final display order. Headless dice have
+no displayed faces. Custom renderers receive the labels as their fifth
+argument and use one-based numeric slots internally.
 
-🧠 This is useful for user forms or game commands where dice are described as strings.
+In the playground choose **rollText · RPG labels** and separate labels with
+commas or line breaks. **Browse examples → RPG text** includes an oracle,
+a weighted encounter, damage types and a coin toss.

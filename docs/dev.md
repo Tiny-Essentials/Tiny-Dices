@@ -1,128 +1,73 @@
-## 🎲 Dice Management
+# Custom renderers and development
 
-Control and manage individual 3D dice, from creating and styling them to inserting or clearing them from the display area.
+[All guides](README.md)
 
----
+## Custom renderer contract
 
-### 🔢 `addCubeId()`
-
-Increments and returns the current internal cube ID used for z-index stacking.
-
-```js
-const id = dice.addCubeId();
-```
-
-Returns: `number` – The current cube ID before incrementing.
-
-🧠 Each new die receives a unique ID so it appears above older ones.
-
----
-
-### ➕ `addElement(item)`
-
-Adds a new dice element to the internal list.
+The second constructor argument accepts a synchronous callback that creates
+a die. It takes precedence over the built-in [renderers](rendering.md).
 
 ```js
-const success = dice.addElement({
-  faces: [face1, face2, face3, face4, face5, face6],
-  container: outerDiv,
-  wrapper: innerCube
-});
-```
-
-| Param | Type | Description |
-|-------|------|-------------|
-| `item` | `{ faces: HTMLElement[], container: HTMLElement, wrapper: HTMLElement }` | The die element with 6 faces and container elements. |
-
-Returns: `boolean` – `true` if added successfully; otherwise `false`.
-
-✅ This ensures each die has the correct structure.
-
----
-
-### 🎨 `updateDiceFaceSkin(face)`
-
-Applies current visual styles (color, image, etc.) to a single face of a die.
-
-```js
-dice.updateDiceFaceSkin(faceElement);
-```
-
-| Param | Type | Description |
-|-------|------|-------------|
-| `face` | `HTMLElement` | A single die face element. |
-
-Returns: `void`
-
----
-
-### 🎲 `updateDiceSkin(index)`
-
-Updates the skin of a specific die by index (color, border, text, and image).
-
-```js
-const updated = dice.updateDiceSkin(0);
-```
-
-| Param | Type | Description |
-|-------|------|-------------|
-| `index` | `number \| string` | Index of the die to update. |
-
-Returns: `boolean` – `true` if the die was found and updated; otherwise `false`.
-
----
-
-### 🧮 `updateDicesSkin()`
-
-Updates the skin of **all** dice currently on screen.
-
-```js
-dice.updateDicesSkin();
-```
-
-Returns: `void`
-
-🚀 Uses the current active skin settings and reapplies them to every die.
-
----
-
-### 🎁 `insertDiceElement(result, max, canZero, rollInfinity)`
-
-Creates and inserts a 3D dice into the display area.
-
-```js
-const sequence = dice.insertDiceElement(4, 6, false, true);
-```
-
-| Param | Type      | Description |
-|--------|-----------|-------------|
-| `result` | `number` | Value shown on the front face of the die. |
-| `max` | `number` | Maximum value (i.e. the "sides" of the die). |
-| `canZero` | `boolean` | Whether face value can be 0. |
-| `rollInfinity` | `boolean` | Whether the die rolls forever. |
-
-Returns: `PreDiceResult` – The randomized sequence of values assigned to the six faces.
-```ts
-{
-  sequence: number[]                     // array of 6 values for each face
-  reRollDice: () => number[],        // Function that re-rolls the dice and returns the new sequence
-  stop: () => void,                  // Function that stops the dice rolling
-  stopTimeout: NodeJS.Timeout|null       // Reference to the timeout controlling the dice stop, or null if not set.
+function createDie(result, max, canZero, rollInfinity, labels) {
+  const cube = document.createElement('div');
+  const sequence = [result];
+  const stop = () => {
+    cube.textContent = labels?.[result - 1] ?? String(result);
+  };
+  if (rollInfinity) cube.textContent = '…';
+  else stop();
+  return { cube, sequence, stop, stopTimeout: null, reRollDice: () => sequence };
 }
+
+const dice = new TinyDices(container, createDie);
+const die = dice.rollText(['Hit', 'Miss'], true);
+die.stop();
 ```
 
-🎲 Each die gets animated, rendered, and z-stacked dynamically.
+This minimal renderer displays one value. The callback controls its own
+animation and timers. For text rolls, `result` is a one-based slot and
+`labels` holds the strings. Keep the returned sequence numeric internally.
+The library appends `cube` to the dice area.
 
----
+## Manage the display
 
-### 🧼 `clearDiceArea()`
+| API | Behavior |
+| --- | --- |
+| `insertDiceElement(result, max, canZero, rollInfinity, labels)` | Append a specified outcome to an HTML instance and return display controls. |
+| `addCubeId()` | Return the current stacking counter, then increment it. |
+| `addElement({ faces, container, wrapper })` | Register a DOM entry. Returns a boolean indicating success. |
+| `replaceDice(render)` | Replace a batch and return the synchronous callback result. |
+| `clearDiceArea()` | Remove dice, release active resources and reset the stacking counter. |
+| `existsHtml()` | Check whether the instance has an HTML container. |
+| `destroy()` | Clear the area and detach the instance. Read `dice.destroyed` to check its status. |
 
-Removes **all** dice from the display and resets internal IDs.
+`insertDiceElement` returns `sequence`, `stop`, `reRollDice`, `stopTimeout`
+and an optional Canvas `spin` controller. The supplied result is already known.
 
 ```js
-dice.clearDiceArea();
+const display = dice.insertDiceElement(4, 6, false, true);
+display.stop();
 ```
 
-Returns: `void`
+For CSS faces, `faces` contains the six face elements. Canvas uses an empty
+array. See [Appearance](custom.md) for updating a face, one die or all dice.
 
-🧹 Great for resetting the board or starting fresh.
+## Build from source
+
+Run `npm ci` and `npm run build` from the repository root. The full build
+generates the Tiny Essentials modules, compiles the JS and declarations,
+builds the browser bundle, generates the runtime guides and compiles Sass.
+Run `npm test` against the build. The [playground guide](playground.md)
+covers browser tests. The [contributor guide](../AGENTS.md) maps source files
+to their responsibilities.
+
+## Exploring a deployed build
+
+When only the distribution is available, start with `dist/llms.txt`. Its links
+are relative to the deployed folder. Read `dist/README.md` for examples,
+`dist/api.json` for versioned signatures and model packs, and
+`dist/index.d.mts` for the complete types. The build generates these files
+alongside the JavaScript modules. Deploy the entire folder to keep the links
+working. If you host it under a subpath, link to its `llms.txt` from your
+site index. The local playground serves this index at
+[/dist/llms.txt](http://127.0.0.1:8453/dist/llms.txt).

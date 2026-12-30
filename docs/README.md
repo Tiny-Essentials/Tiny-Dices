@@ -1,171 +1,61 @@
-# 🎲 Tiny Dices API Documentation
+# Tiny Dices documentation
 
-**Tiny Dices** is a lightweight and fully customizable dice roller built for the web.  
-It brings fun, magic, and a touch of flair to any dice-based experience—whether you're building a tabletop RPG interface, adding flair to a browser game, or just rolling dice for the joy of it! ✨
+[Project overview](../README.md) · [Runtime guide](runtime.md) · [Security policy](../SECURITY.md)
 
-## 📚 Documentation Menu
+## Guides
 
-### 🎲 Dice Behavior
-- [roll.md](./roll.md) – Dice rolling logic, options, and return data
+| Task | Guide |
+| --- | --- |
+| Roll numeric or text dice, parse notation and calculate totals | [Rolling dice](roll.md) |
+| Choose CSS or Canvas, filter 3D models and inspect faces | [Rendering](rendering.md) |
+| Change spin speed, reverse axes, pause and stop individual dice | [Animation](animation.md) |
+| Style dice, upload animated images and refresh skins | [Appearance](custom.md) |
+| Compare renderers, try presets and run browser checks | [Playground](playground.md) |
+| Write a custom renderer, manage the DOM or build the package | [Development](dev.md) |
 
-### 🛠 Customization
-- [custom.md](./custom.md) – Customizing dice appearance and behavior
+## Quick start
 
-### 👩‍💻 Developer Reference
-- [dev.md](./dev.md) – Internal structure, private methods, and advanced usage
-
----
-
-### 🧩 What makes Tiny Dices special?
-
-- 🔧 **Customizable** – Every visual aspect of the dice can be themed using CSS or controlled via JavaScript.
-- 🎨 **Animated** – Dice come to life with smooth, animated rolls and optional infinite spin.
-- 🧠 **Smart API** – Designed for flexibility: roll a single die or create complex multi-die configurations easily.
-- ⚡ **Lightweight** – No dependencies, pure JavaScript. Perfect for embedding into any project.
-
----
-
-## 🚀 Quick Start
-
-You can use Tiny Dices in the browser or with Node.js. Choose your favorite style!
-
----
-
-### 🌐 Browser Version
-
-Include the script in your HTML and start rolling:
-
-```html
-<!-- Include Tiny Dices stylesheet -->
-<link rel="stylesheet" href="/node_modules/tiny-dices/dist/TinyDices.min.css">
-
-<!-- Include Tiny Dices script -->
-<script src="/node_modules/tiny-dices/dist/TinyDices.min.js"></script>
-
-<!-- Create a div element to hold the dice -->
-<div id="dice-area"></div>
-
-<script>
-  // Set the container element where the dice will appear
-  const dice = new TinyDices(document.getElementById('dice-area'));
-
-  // Roll two six-sided dice
-  dice.roll('6,6');
-
-  // Set a skin for the dice background
-  dice.setBgSkin('black');
-</script>
-```
-
-> Make sure `TinyDices.min.js` is accessible from your project path.
-
----
-
-### 📦 Node.js / Bundler (ESM)
-
-Install via npm:
-
-```bash
-npm install tiny-dices
-```
-
-Then use it in your JavaScript:
+Install the package with `npm install tiny-dices`. Use the default export
+with ES modules or `const TinyDices = require('tiny-dices')` with CommonJS.
 
 ```js
 import TinyDices from 'tiny-dices';
 
-const dice = new TinyDices();
-
-// Roll a mix of dice: d4, d8, d20
-dice.roll([4, 8, 20]);
+const dice = new TinyDices({ maxValue: 20 });
+console.log(dice.rollNumber());
+console.log(dice.rollExpression('2d6 + 3').final);
 ```
 
-> This version assumes you're using a bundler like Vite, Webpack, or directly with Node.js ESM.
+### Browser
 
----
+Copy `TinyDices.min.js` and `TinyDices.min.css` from the package's `dist/`
+directory into your site's assets. Adjust the URLs to match your deployment.
+Both built-in renderers use the stylesheet.
 
-### 🧱 Constructor
-
-```js
-const dice = new TinyDices(containerElement);
+```html
+<link rel="stylesheet" href="./assets/TinyDices.min.css">
+<div id="dice"></div>
+<script src="./assets/TinyDices.min.js"></script>
+<script>
+  const container = document.getElementById('dice');
+  const dice = new TinyDices(container);
+  dice.roll('d6,d12,d20');
+</script>
 ```
 
-| Param            | Type      | Description                          |
-|------------------|-----------|--------------------------------------|
-| `containerElement` | `HTMLElement` | DOM element where dice will be rendered. Required. |
+## Constructor options
 
----
+Use `new TinyDices(options)` for headless rolls. For a browser container,
+pass `new TinyDices(container, undefined, options)`. The second argument
+accepts a [custom renderer](dev.md#custom-renderer-contract).
 
-### 🎲 `roll(perDieInput, canZero = false, rollInfinity = false)`
-
-Rolls one or more dice using custom face values.
-
-```js
-dice.roll('6,8,10');         // Rolls d6, d8 and d10
-dice.roll([4, 12], true);    // Rolls d4 and d12, allowing 0
-```
-
-| Param          | Type                 | Description |
-|----------------|----------------------|-------------|
-| `perDieInput`  | `string` or `number[]` | Comma-separated string or array of die max values. |
-| `canZero`      | `boolean`            | Allow 0 as minimum roll value (default: `false`). |
-| `rollInfinity` | `boolean`            | Enable infinite spinning animation (default: `false`). |
-
-Returns: `Array<{ result: number, sequence: number[] }>` — Result per die.
-
----
-
-### ♻️ `destroy()`
-
-Destroys all internal HTML and resets the dice system.
-
-```js
-dice.destroy();
-```
-
-This method:
-- Clears all rendered dice
-- Resets all skins and configuration
-- Marks the instance as destroyed
-
----
-
-### ❌ `isDestroyed()`
-
-Checks if the instance has been destroyed.
-
-```js
-if (dice.isDestroyed()) {
-  console.warn('This instance has been destroyed!');
-}
-```
-
-Returns: `boolean`
-
----
-
-### 💡 `existsHtml()`
-
-Checks if the internal HTML structure still exists in the DOM.
-
-```js
-if (!dice.existsHtml()) {
-  console.warn('The dice container is missing!');
-}
-```
-
-Returns: `boolean`
-
----
-
-## 🖼️ Screenshots
-
-### 📷 With Default Dice Appearance
-
-![Default dice 1](../img/examples/2025-04-21_11-17_1.jpg)
-![Default dice 2](../img/examples/2025-04-21_11-17.jpg)
-
-### 🎨 Custom Dice Example
-
-![Custom dice 1](../img/examples/2025-04-21_11-16.jpg)
-![Custom dice 2](../img/examples/2025-04-21_11-18.jpg)
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `maxValue` | `0` | Inclusive maximum when no die size is supplied |
+| `allowZero` | `false` | Include zero among possible outcomes |
+| `renderer` | `'auto'` | Choose automatically or request `'css'` or `'canvas'` |
+| `canvasPolyhedra` | `true` | Enable model selection |
+| `canvasModels` | All 18 | Restrict the available shapes |
+| `canvasInteraction` | `true` | Drag a stopped Canvas die to inspect other faces |
+| `canvasSpin` | Random axis rates, 1× speed, 180 ms transition | Configure infinite Canvas spins |
+| `autoResizeImages` | `true` | Prepare oversized skin textures at upload |
