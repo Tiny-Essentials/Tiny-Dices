@@ -18,6 +18,7 @@ assert.ok(members.has('canvasModelPacks'));
 assert.deepEqual(api.options.map((option) => option.name).sort(), [
   'allowZero',
   'autoResizeImages',
+  'canvasInteraction',
   'canvasModels',
   'canvasPolyhedra',
   'maxValue',

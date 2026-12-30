@@ -399,19 +399,121 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
     draw();
   }
 
+  // The visible canvas has transparent margins that overlap adjacent dice.
+  // Capture on the 100px container so only its own die receives a drag.
+  /** @type {{id:number, x:number, y:number, pitch:number, yaw:number}|null} */
+  let drag = null;
+  let returning = false;
+
+  function release() {
+    const id = drag?.id;
+    drag = null;
+    if (id !== undefined && container.hasPointerCapture(id)) container.releasePointerCapture(id);
+    window.removeEventListener('blur', returnHome);
+  }
+
+  function returnHome() {
+    if (!drag) return;
+    release();
+    container.style.cursor = 'grab';
+    const pitch = axisX.angle,
+      yaw = axisY.angle;
+    const startTime = performance.now();
+    const instant = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    returning = true;
+    /** @param {number} now */
+    function settle(now) {
+      if (!returning || disposed) return;
+      const t = instant ? 1 : Math.max(0, Math.min(1, (now - startTime) / 260));
+      const weight = (1 - t) ** 3;
+      axisX = { angle: pitch * weight, speed: 0 };
+      axisY = { angle: yaw * weight, speed: 0 };
+      draw();
+      if (t < 1) frame = requestAnimationFrame(settle);
+      else returning = false;
+    }
+    settle(startTime);
+  }
+
+  /** @param {PointerEvent} event */
+  function beginDrag(event) {
+    if (drag || event.button !== 0 || spinning || disposed || !dice.canvasInteraction) return;
+    container.setPointerCapture(event.pointerId);
+    cancelAnimationFrame(frame);
+    returning = false;
+    drag = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      pitch: axisX.angle,
+      yaw: axisY.angle,
+    };
+    container.style.cursor = 'grabbing';
+    window.addEventListener('blur', returnHome);
+  }
+  /** @param {number} degrees */
+  const wrap = (degrees) => degrees - 360 * Math.round(degrees / 360);
+  /** @param {PointerEvent} event */
+  function moveDrag(event) {
+    if (!drag || drag.id !== event.pointerId) return;
+    axisX = { angle: wrap(drag.pitch - (event.clientY - drag.y) * 1.5), speed: 0 };
+    axisY = { angle: wrap(drag.yaw + (event.clientX - drag.x) * 1.5), speed: 0 };
+    draw();
+  }
+  /** @param {PointerEvent} event */
+  function endDrag(event) {
+    if (drag?.id === event.pointerId) returnHome();
+  }
+
+  function updateInteraction() {
+    const enabled = !disposed && !spinning && dice.canvasInteraction;
+    if (!enabled) {
+      release();
+      if (!spinning && !disposed) {
+        returning = false;
+        cancelAnimationFrame(frame);
+        axisX = axisY = { angle: 0, speed: 0 };
+        draw();
+      }
+    }
+    container.style.touchAction = enabled ? 'none' : '';
+    container.style.cursor = enabled ? (drag ? 'grabbing' : 'grab') : '';
+    container.style.userSelect = enabled ? 'none' : '';
+    canvas.style.pointerEvents = dice.canvasInteraction ? 'none' : '';
+    if (enabled) {
+      container.addEventListener('pointerdown', beginDrag);
+      container.addEventListener('pointermove', moveDrag);
+      container.addEventListener('pointerup', endDrag);
+      container.addEventListener('pointercancel', endDrag);
+      container.addEventListener('lostpointercapture', endDrag);
+    } else {
+      container.removeEventListener('pointerdown', beginDrag);
+      container.removeEventListener('pointermove', moveDrag);
+      container.removeEventListener('pointerup', endDrag);
+      container.removeEventListener('pointercancel', endDrag);
+      container.removeEventListener('lostpointercapture', endDrag);
+    }
+  }
+
   function stop() {
+    if (disposed) return;
+    release();
+    returning = false;
     spinning = false;
     cancelAnimationFrame(frame);
     switchModel();
     axisX = axisY = { angle: 0, speed: 0 };
+    updateInteraction();
   }
 
   updateSkin();
+  updateInteraction();
   frame = requestAnimationFrame(animate);
   return {
     canvas,
     peakDelay,
     updateSkin,
+    updateInteraction,
     render(revealed = false) {
       // The peak replaces even the labels carried over from an interrupted spin.
       if (revealed) switchModel();
@@ -423,7 +525,7 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
       draw();
     },
     motion() {
-      if (disposed || !spinning) return;
+      if (disposed || (!spinning && !drag && !returning)) return;
       return {
         x: axisX,
         y: axisY,
@@ -435,6 +537,7 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
     },
     dispose() {
       disposed = true;
+      updateInteraction();
       cancelAnimationFrame(frame);
       unsubscribe?.();
       clearLayers();

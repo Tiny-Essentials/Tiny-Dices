@@ -54,6 +54,7 @@ const primary = () => engines[mode === 'both' ? 'css' : mode];
 const names = () => (mode === 'both' ? ['css', 'canvas'] : [mode]);
 function configure() {
   for (const d of Object.values(engines)) {
+    d.canvasInteraction = $('interaction').checked;
     d.canvasPolyhedra = $('polyhedra').checked;
     d.canvasModels = Array.from(document.querySelectorAll('input[name=model]:checked'), (el) =>
       Number(el.value),
@@ -456,6 +457,7 @@ $('state').onclick = safe(() => {
     Object.values(engines).map((d) => ({
       renderer: d.renderer,
       resolvedRenderer: d.resolvedRenderer,
+      canvasInteraction: d.canvasInteraction,
       canvasPolyhedra: d.canvasPolyhedra,
       canvasModels: d.canvasModels,
       destroyed: d.destroyed,
@@ -508,6 +510,7 @@ $('transparent').onchange = () => {
   $('fill').disabled = $('transparent').checked;
   skin();
 };
+$('interaction').onchange = configure;
 $('resizeImages').onchange = safe(skin);
 $('image').onchange = () => {
   const file = $('image').files[0];

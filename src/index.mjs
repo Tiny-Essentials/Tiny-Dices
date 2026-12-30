@@ -10,6 +10,7 @@ import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
  * @typedef {Object} DiceOptions
  * @property {'css'|'canvas'|'auto'} [renderer='auto'] Built-in renderer.
  * @property {boolean} [autoResizeImages=true] Fit images proportionally to the face texture.
+ * @property {boolean} [canvasInteraction=true] Drag settled Canvas dice to inspect other faces.
  * @property {boolean} [canvasPolyhedra=true] Select from the allowed Canvas models.
  * @property {readonly CanvasModel[]} [canvasModels] Allowed polyhedra, defaulting to all.
  * @property {number} [maxValue=0] Default inclusive maximum.
@@ -33,6 +34,7 @@ import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
  * @typedef {Object} DiceElement
  * @property {{max: number, sequence: number[], labels?: readonly string[]}} [roll] Built-in face values in display order.
  * @property {() => void} [updateSkin]
+ * @property {() => void} [updateInteraction]
  * @property {() => import('./canvas.mjs').CanvasMotion | undefined} [motion]
  * @property {() => void} [dispose]
  * @property {HTMLElement[]} faces - Six CSS faces or an empty array for Canvas.
@@ -134,6 +136,18 @@ class TinyDices {
     if (this.#autoResizeImages === value) return;
     this.#autoResizeImages = value;
     this.#bgImgReady = uploadFaceImage(this, value ? this.#bgImg : null);
+  }
+
+  #canvasInteraction = true;
+
+  get canvasInteraction() {
+    return this.#canvasInteraction;
+  }
+
+  set canvasInteraction(value) {
+    if (value === this.#canvasInteraction) return;
+    this.#canvasInteraction = value;
+    for (const element of this.#elements) element.updateInteraction?.();
   }
 
   canvasPolyhedra = true;
@@ -259,6 +273,7 @@ class TinyDices {
     }
     const { maxValue = 0, allowZero = false } = options;
     this.autoResizeImages = options.autoResizeImages ?? true;
+    this.canvasInteraction = options.canvasInteraction ?? true;
     this.canvasPolyhedra = options.canvasPolyhedra ?? true;
     this.canvasModels = options.canvasModels;
     this.renderer = options.renderer ?? this.#renderer;
@@ -991,6 +1006,7 @@ class TinyDices {
       if (view) {
         diceElements.motion = view.motion;
         diceElements.updateSkin = view.updateSkin;
+        diceElements.updateInteraction = view.updateInteraction;
         container.style.position = 'relative';
         container.style.display = 'flex';
         container.style.alignItems = 'center';

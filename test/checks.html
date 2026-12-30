@@ -1582,6 +1582,78 @@
       }
       scenario(
         motion,
+        'Drag settled Canvas dice and return to the result',
+        async ({ make, win, check, equal }) => {
+          const d = make('canvas');
+          equal(d.canvasInteraction, true, 'Interaction enabled by default');
+          equal(
+            make('canvas', { canvasInteraction: false }).canvasInteraction,
+            false,
+            'Constructor opt-out',
+          );
+          const die = d.rollText(
+            ['Sun', 'Moon', 'Rain', 'Wind', 'Fire', 'Ice', 'Snow', 'Fog'],
+            true,
+            3,
+          );
+          const box = d.diceArea.firstElementChild;
+          const canvas = box.querySelector('canvas');
+          const pixels = () => canvas.toDataURL();
+          // Synthetic PointerEvents do not register a hardware pointer.
+          let capture = null;
+          box.setPointerCapture = (id) => {
+            capture = id;
+          };
+          box.hasPointerCapture = (id) => capture === id;
+          box.releasePointerCapture = () => {
+            capture = null;
+          };
+          const send = (type, x = 0, id = 1) =>
+            box.dispatchEvent(
+              new win.PointerEvent(type, {
+                pointerId: id,
+                pointerType: 'touch',
+                clientX: x,
+                clientY: x / 2,
+                button: 0,
+              }),
+            );
+          send('pointerdown');
+          equal(capture, null, 'Spinning dice ignore drags');
+          die.stop();
+          const front = pixels(),
+            labels = die.sequence.slice();
+          for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+            send('pointerdown');
+            send('pointermove', 45, 2);
+            check(front === pixels(), 'Other fingers ignored');
+            send('pointermove', 45);
+            check(front !== pixels(), 'Drag changes orientation');
+            equal(canvas.getAttribute('aria-label'), 'Wind', 'Original result remains accessible');
+            send(end);
+            equal(capture, null, 'Pointer released');
+            const start = performance.now();
+            while (pixels() !== front && performance.now() - start < 1500) await frame();
+            check(front === pixels(), 'Exact front restored after ' + end);
+            equal(die.sequence, labels, 'Every label retained');
+          }
+          send('pointerdown');
+          send('pointermove', 30);
+          d.canvasInteraction = false;
+          check(pixels() === front && capture === null, 'Disabling restores front');
+          send('pointerdown');
+          send('pointermove', 50);
+          check(pixels() === front, 'Disabled interaction');
+          d.canvasInteraction = true;
+          send('pointerdown');
+          send('pointermove', 22);
+          d.clearDiceArea();
+          equal(capture, null, 'Clearing releases active pointer');
+        },
+        'canvas',
+      );
+      scenario(
+        motion,
         'Canvas restarts preserve the visible frame across batch sizes',
         (ctx) => {
           const { make, check, equal, win } = ctx;

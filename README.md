@@ -221,6 +221,26 @@ face shows the result when the die stops. Use `updateDicesSkin()` after changing
 colors, gradients, borders or face images. Canvas approximates CSS borders and gradients.
 Use `clearDiceArea()` or `destroy()` to cancel active animations.
 
+### Inspecting a Canvas die
+
+After a roll stops, press and drag a die with a mouse, finger or pen to
+inspect the other faces. Release anywhere to return to the winning face.
+Inspection preserves every label, including text outcomes. It also works
+when Auto selects Canvas. CSS dice and active spins ignore this gesture.
+
+```js
+const dice = new TinyDices(container, undefined, {
+  renderer: 'canvas',
+  canvasInteraction: true, // default
+});
+dice.roll('d6,d20');
+```
+
+Set `dice.canvasInteraction = false` to disable dragging immediately, including
+on existing dice. Cancelling the gesture or switching windows also returns
+the die to its original orientation. With reduced motion enabled, the return
+is immediate. The playground switch is under **Appearance → Drag Canvas dice to inspect**.
+
 ### When the result appears
 
 When a replacement die has the same number of sides as the previous die at that

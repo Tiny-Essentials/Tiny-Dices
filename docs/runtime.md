@@ -69,6 +69,9 @@ before any visual reveal.
   or assign `dice.bgImg` and await `dice.bgImgReady`. Preparation starts at
   upload and survives clearing the dice area. CSS and Canvas reuse reduced
   textures. Unsupported or very large animations keep the original source.
+- Drag a settled Canvas die with a mouse, pen or touch to inspect its
+  other faces. Release to restore the result. Set `dice.canvasInteraction = false`
+  to disable the gesture on current and future dice.
 - Finite rolls reveal near peak speed. For an infinite spin, call
   `const die = dice.rollDice(20, false, true)` then `die.stop()`.
   At rest, `die.sequence[0]` shows the outcome on a rendered die.
