@@ -576,7 +576,7 @@
         const canvas = container.querySelector('canvas');
         if (canvas) {
           equal(canvas.getAttribute('aria-label'), String(die.result), 'Accessible value');
-          if (Number(canvas.dataset.model) > 6) {
+          if (Number(canvas.dataset.model) !== 6) {
             equal(Number(canvas.dataset.model), die.sequence.length, 'One label per face');
             equal(alpha(canvas, 65, 65), 0, 'Transparent outside the solid');
             return;
@@ -615,7 +615,11 @@
                 const die = d.rollDice(max, zero, true);
                 const verify = () => {
                   const count =
-                    mode === 'css' ? 6 : ([6, 8, 10, 12, 20].find((n) => n >= max) ?? 20);
+                    mode === 'css'
+                      ? 6
+                      : ([2, 3, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 24, 30, 50, 60, 100].find(
+                          (n) => n >= max,
+                        ) ?? 100);
                   equal(die.sequence.length, count, 'Model face count');
                   die.sequence.forEach((v) => range(v, max, zero));
                   if (max >= 6)
@@ -800,9 +804,17 @@
             equal(restarted.sequence, repeated.sequence, 'Infinite spin keeps previous faces');
             const mixed = d.rollExpression('d6 + d1');
             equal(mixed.dice[0].sequence, repeated.sequence, 'Interrupted spin retains all faces');
-            equal(mixed.dice[1].sequence, [1, 1, 1, 1, 1, 1], 'New die has its own faces');
+            equal(
+              mixed.dice[1].sequence,
+              Array(mode === 'css' ? 6 : 2).fill(1),
+              'New die has its own faces',
+            );
             const different = d.roll('d1,d6');
-            equal(different[0].sequence, [1, 1, 1, 1, 1, 1], 'Changed size starts fresh');
+            equal(
+              different[0].sequence,
+              Array(mode === 'css' ? 6 : 2).fill(1),
+              'Changed size starts fresh',
+            );
             equal(new Set(different[1].sequence).size, 6, 'No reuse across positions');
             d.clearDiceArea();
             const early = d.rollDice(20);
@@ -1221,19 +1233,21 @@
             equal(die.sequence[0], max, 'Unrestricted result');
             check(alpha(canvas, 0, 0) > 0, 'Solid front');
           };
+          for (const n of [2, 3, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 24, 30, 50, 60, 100])
+            verify(n, n);
           for (const [n, count] of [
-            [6, 6],
-            [7, 8],
-            [8, 8],
-            [9, 10],
-            [10, 10],
+            [4, 5],
             [11, 12],
-            [12, 12],
-            [13, 20],
-            [20, 20],
-            [100, 20],
+            [13, 14],
+            [21, 24],
+            [31, 50],
+            [61, 100],
+            [1000, 100],
           ])
             verify(n, count);
+          d.canvasModels = [2, 100];
+          verify(2, 2);
+          verify(3, 100);
           d.canvasModels = [12, 8, 12];
           verify(9, 12);
           verify(100, 12);
@@ -1254,7 +1268,7 @@
           equal(again.sequence[0], 20, 'Previous polyhedron kept until reveal');
           again.stop();
           rejects(() => {
-            d.canvasModels = [9];
+            d.canvasModels = [11];
           });
           equal(
             make('canvas', { canvasModels: [10] }).rollDice(20).sequence.length,

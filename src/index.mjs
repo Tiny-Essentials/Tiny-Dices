@@ -114,7 +114,7 @@ class TinyDices {
       return;
     }
     if (!Array.isArray(value) || value.some((n) => !models.includes(n)))
-      throw new TypeError('Expected an array of Canvas models (6, 8, 10, 12, 20).');
+      throw new TypeError(`Expected an array of Canvas models (${models.join(', ')}).`);
     this.#canvasModels = Object.freeze(models.filter((n) => value.includes(n)));
   }
 

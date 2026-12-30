@@ -115,9 +115,19 @@ Existing dice keep their renderer. A custom cube creation function takes precede
 
 ### Canvas models
 
-By default, Canvas uses a rounded cube through d6. Rolls of d7–d8 use
-D8, d9–d10 use D10, d11–d12 use D12, and d13 and above use D20. For example,
-a d100 shows 20 labels and can still roll any value from 1 to 100.
+Canvas supports 18 models by default.
+
+| Numbered faces | Shape |
+| --- | --- |
+| 2 | Coin with an unnumbered rim |
+| 3, 5, 7, 9 | Prisms with unnumbered caps |
+| 6, 8, 12, 20 | Rounded cube, octahedron, dodecahedron, icosahedron |
+| 10, 14, 16, 18 | Trapezohedra with kite-shaped faces |
+| 24, 30, 50, 60, 100 | Faceted solids, including a sphere with 100 flat faces |
+
+The geometry is visual. TinySimpleDice determines the result. Canvas does
+not simulate internal weights. By default, a d4 uses the D5 prism and a d1000
+uses the D100 sphere with labels drawn from 1 to 1000.
 
 ```js
 const dice = new TinyDices(container, undefined, {
@@ -131,13 +141,14 @@ dice.roll('d6,d8,d10,d100'); // D8, D8, D12, D20
 Omit `6` from `canvasModels` to exclude the cube, even for d6 and smaller dice.
 Canvas picks the smallest allowed model that fits, or the
 largest allowed model when none fits. Omit `canvasModels` or set it to
-`undefined` to allow all five models. Set `dice.canvasModels = []` or
+`undefined` to allow all 18 models. Set `dice.canvasModels = []` or
 `dice.canvasPolyhedra = false` for cubes only. Changes apply to the next roll,
 including when Auto selects Canvas. CSS always uses cubes.
 
-The returned `sequence` has one entry per model face. Labels repeat when
+The returned `sequence` has one entry per numbered face. Labels repeat when
 there are more faces than possible values. To compare shapes, open **Appearance**
-in the playground and roll **Classic dice set** under **Lists**.
+in the playground, expand **Allowed Canvas models** and try **Coins and prisms**,
+**Trapezohedra** or **High face counts** under **Lists**.
 
 Canvas uses the same numeric labels as CSS.
 It lightly shades angled faces during rotation and clears the transparent

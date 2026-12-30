@@ -583,9 +583,24 @@ const examples = [
   ],
   [
     'Lists',
+    'Coins and prisms',
+    '2,3,5,7,9',
+    'Compare a coin with four numbered prisms.',
+    { method: 'roll' },
+  ],
+  ['Lists', 'Trapezohedra', '10,14,16,18', 'Inspect the kite-shaped faces.', { method: 'roll' }],
+  [
+    'Lists',
+    'High face counts',
+    '24,30,50,60,100,1000',
+    'Compare large solids and d1000 on a D100.',
+    { method: 'roll' },
+  ],
+  [
+    'Lists',
     'Classic dice set',
     '4,6,8,10,12,20,100',
-    'Compare all Canvas shapes and the d100 on a D20 with default settings.',
+    'Compare classic shapes and the 100-sided sphere.',
     { method: 'roll' },
   ],
   [

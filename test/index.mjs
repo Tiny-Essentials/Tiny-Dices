@@ -1,3 +1,4 @@
+import './models.mjs';
 import assert from 'node:assert/strict';
 import TinyDices from '../dist/index.mjs';
 

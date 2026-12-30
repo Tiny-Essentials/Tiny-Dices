@@ -1,10 +1,12 @@
-/** @typedef {8|10|12|20} MeshModel */
+/** @typedef {2|3|5|7|8|9|10|12|14|16|18|20|24|30|50|60|100} MeshModel */
 /** @typedef {6 | MeshModel} CanvasModel */
 /** @typedef {number[]} Vector */
-/** @typedef {{normal:Vector,u:Vector,v:Vector,center:Vector,polygon:number[][],size:number}} Face */
+/** @typedef {{normal:Vector,u:Vector,v:Vector,center:Vector,polygon:number[][],size:number,clearance?:number}} Face */
 
 /** @type {readonly CanvasModel[]} */
-export const models = Object.freeze([6, 8, 10, 12, 20]);
+export const models = Object.freeze([
+  2, 3, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 24, 30, 50, 60, 100,
+]);
 
 /** @param {Vector} a @param {Vector} b */
 function dot(a, b) {
@@ -31,13 +33,13 @@ function unit(v) {
 function vertices(count) {
   /** @type {Vector[]} */
   const points = [];
-  if (count === 10) {
-    // Pentagonal trapezohedron: alternating ring heights make the kites planar.
+  if ([10, 14, 16, 18].includes(count)) {
+    // Trapezohedron: alternating ring heights make the kites planar.
     const h = 1.25,
-      offset = h * Math.tan(Math.PI / 10) ** 2;
+      offset = h * Math.tan(Math.PI / count) ** 2;
     points.push([0, 0, h], [0, 0, -h]);
-    for (let i = 0; i < 10; i++) {
-      const a = (i * Math.PI) / 5;
+    for (let i = 0; i < count; i++) {
+      const a = (i * 2 * Math.PI) / count;
       points.push([Math.cos(a), Math.sin(a), i % 2 ? -offset : offset]);
     }
   } else {
@@ -59,11 +61,152 @@ function vertices(count) {
   return points.map((p) => scale(p, 62 / radius));
 }
 
+/** Caps and the coin rim are unnumbered and follow the numbered faces.
+ * @param {number} count
+ * @returns {Face[]}
+ */
+function prism(count) {
+  const coin = count === 2;
+  const sides = coin ? 32 : count;
+  const radius = coin ? 51 : 52,
+    half = coin ? 7 : 34;
+  const step = (2 * Math.PI) / sides;
+  const depth = radius * Math.cos(step / 2),
+    width = radius * Math.sin(step / 2);
+  const ring = Array.from({ length: sides }, (_, i) => [
+    radius * Math.sin((i + 0.5) * step),
+    radius * Math.cos((i + 0.5) * step),
+  ]);
+  const caps = [1, -1].map((sign) => ({
+    normal: [0, 0, sign],
+    center: [0, 0, sign * half],
+    u: [sign, 0, 0],
+    v: [0, 1, 0],
+    polygon: ring,
+    size: radius * 2,
+  }));
+  const walls = ring.map((_, i) => {
+    const c = Math.cos(i * step),
+      s = Math.sin(i * step);
+    const normal = coin ? [s, c, 0] : [s, 0, c];
+    return {
+      normal,
+      center: scale(normal, depth),
+      u: coin ? [c, -s, 0] : [c, 0, -s],
+      v: coin ? [0, 0, -1] : [0, 1, 0],
+      polygon: [
+        [-width, -half],
+        [width, -half],
+        [width, half],
+        [-width, half],
+      ],
+      size: 2 * Math.max(width, half),
+    };
+  });
+  if (coin) return [...caps, ...walls];
+  return [
+    ...walls,
+    ...caps.map((f) => ({
+      ...f,
+      normal: [0, f.normal[2], 0],
+      center: [0, f.center[2], 0],
+      u: [-f.normal[2], 0, 0],
+      v: [0, 0, 1],
+    })),
+  ];
+}
+
+/** Directions for tangent planes on the larger solids.
+ * @param {number} count @returns {Vector[]}
+ */
+function directions(count) {
+  if (count === 24) {
+    const normals = [];
+    for (const a of [-1, 1])
+      for (const b of [-1, 1])
+        for (const c of [-1, 1]) normals.push([2 * a, b, c], [a, 2 * b, c], [a, b, 2 * c]);
+    return normals.map(unit);
+  }
+  if (count === 30 || count === 60) {
+    // One plane per icosahedron edge, or two near its endpoints.
+    const points = vertices(20).map(unit);
+    const normals = [];
+    for (const a of points)
+      for (const b of points) {
+        if (dot(a, b) < 0 || a === b) continue;
+        if (count === 30 && points.indexOf(a) > points.indexOf(b)) continue;
+        normals.push(unit(sub(scale(a, count === 30 ? 1 : 2), scale(b, -1))));
+      }
+    return normals;
+  }
+  // Antipodal pairs on a golden-angle spiral keep opposite faces parallel.
+  const normals = [];
+  for (let i = 0; i < count / 2; i++) {
+    const z = ((i + 0.5) * 2) / count,
+      r = Math.sqrt(1 - z * z),
+      angle = i * Math.PI * (3 - Math.sqrt(5));
+    const n = [r * Math.cos(angle), r * Math.sin(angle), z];
+    normals.push(n, scale(n, -1));
+  }
+  return normals;
+}
+
+/** Intersect each tangent plane with all the other half-spaces in local 2D.
+ * @param {number} count @returns {Face[]}
+ */
+function facetedSphere(count) {
+  const normals = directions(count);
+  const depth = count >= 50 ? 58 : 54;
+  const faces = normals.map((normal) => {
+    const u = unit(cross(Math.abs(normal[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], normal));
+    const v = cross(normal, u);
+    let polygon = [
+      [-100, -100],
+      [100, -100],
+      [100, 100],
+      [-100, 100],
+    ];
+    let clearance = Infinity;
+    for (const other of normals) {
+      if (normal === other) continue;
+      const a = dot(other, u),
+        b = dot(other, v),
+        limit = depth * (1 - dot(other, normal));
+      clearance = Math.min(clearance, limit / Math.hypot(a, b));
+      const next = [];
+      for (let i = 0; i < polygon.length; i++) {
+        const p = polygon[i],
+          q = polygon[(i + 1) % polygon.length];
+        const d = a * p[0] + b * p[1] - limit,
+          e = a * q[0] + b * q[1] - limit;
+        if (d <= 0) next.push(p);
+        if (d > 0 !== e > 0) {
+          const t = d / (d - e);
+          next.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
+        }
+      }
+      polygon = next;
+    }
+    return {
+      normal,
+      u,
+      v,
+      center: scale(normal, depth),
+      polygon,
+      size: 2 * Math.max(...polygon.flat().map(Math.abs)),
+      clearance,
+    };
+  });
+  return faces.sort((a, b) => b.clearance - a.clearance);
+}
+
 /** Build the supporting planes once per solid. Each face gets a local
  * coordinate system for text, gradients and image textures.
  * @param {MeshModel} count
  */
 function build(count) {
+  if (count === 2 || count % 2 === 1) return prism(count);
+  if (count >= 24) return alignFaces(facetedSphere(count));
   const points = vertices(count);
   /** @type {Face[]} */
   const faces = [];
@@ -94,6 +237,10 @@ function build(count) {
         faces.push({ normal, center, u, v, polygon, size });
       }
   if (faces.length !== count) throw new Error('Invalid die geometry');
+  return alignFaces(faces);
+}
+/** @param {Face[]} faces */
+function alignFaces(faces) {
   // Face zero points at the viewer, with its first vertex above the label.
   const basis = [faces[0].u, faces[0].v, faces[0].normal];
   /** @param {Vector} p */

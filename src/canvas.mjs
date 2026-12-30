@@ -188,7 +188,10 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
   // Keep the visible numbers until each face rotates out of view.
   const labels = previous?.labels ?? [];
   let activeModel = previous?.model ?? model;
-  const layerCount = Math.max(activeModel, model) / 2;
+  // A coin can expose half its rim and one cap. Prisms also expose a cap.
+  /** @param {Model} n */
+  const visibleLimit = (n) => (n === 2 ? 17 : Math.ceil(n / 2) + Number(n % 2 === 1));
+  const layerCount = Math.max(visibleLimit(activeModel), visibleLimit(model));
   function switchModel() {
     activeModel = model;
     labels.length = 0;
@@ -265,7 +268,7 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
       if (border.borderStyle === 'dotted') ctx.setLineDash([2, 4]);
     }
     let visible = 0;
-    for (let i = 0; i < activeModel; i++) {
+    for (let i = 0; i < (mesh?.length ?? activeModel); i++) {
       const face = mesh?.[i];
       const normal = face ? rotate(face.normal, axes) : faces[i][0];
       if (normal[2] <= 0.0001) {
@@ -314,12 +317,34 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
           ctx.lineWidth = parseFloat(border.borderWidth) / k;
           ctx.stroke();
         }
-        ctx.font = 'bold 30px "Segoe UI", sans-serif';
-        ctx.globalAlpha = 0.4 + 0.6 * normal[2] ** 4;
+        ctx.globalAlpha =
+          activeModel >= 24
+            ? 0.25 + 0.75 * Math.min(1, normal[2]) ** 24
+            : 0.4 + 0.6 * normal[2] ** 4;
       }
-      ctx.fillStyle = text;
-      const width = activeModel === 6 ? 88 : activeModel === 12 ? 62 : activeModel === 10 ? 34 : 42;
-      ctx.fillText(String(labels[i] ?? values[i]), 0, activeModel === 10 ? 5 : 1, width);
+      if (i < activeModel) {
+        ctx.fillStyle = text;
+        const label = String(labels[i] ?? values[i]);
+        if (!face) ctx.fillText(label, 0, 1, 88);
+        else {
+          const kite = activeModel === 10 || (activeModel >= 14 && activeModel <= 18);
+          let width = 42;
+          let font = 30;
+          if (face.clearance) {
+            width = (1.65 * face.clearance) / k;
+            font = (1.45 * face.clearance) / k;
+          } else if (kite) {
+            width = 340 / activeModel;
+            font = Math.min(30, 390 / activeModel);
+          } else if (activeModel === 2) {
+            width = 80;
+            font = 36;
+          } else if (activeModel === 12) width = 62;
+          else if (activeModel % 2 === 1) width = Math.min(80, (face.polygon[1][0] * 1.7) / k);
+          ctx.font = 'bold ' + font + 'px "Segoe UI", sans-serif';
+          ctx.fillText(label, 0, kite ? 6 : 1, width);
+        }
+      }
       ctx.restore();
     }
     if (body && bordered) {
