@@ -759,3 +759,39 @@ pre {
     display: none;
   }
 }
+
+#spinControls {
+  padding: 0 20px 18px;
+}
+#spinControls p {
+  margin: 0;
+  font-size: 12px;
+}
+.spinRow {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+}
+.spinRow select {
+  flex: 1 1 145px;
+}
+.spinRow button {
+  flex: 1 0 auto;
+  font-size: 12px;
+}
+#spinSettings:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 12px 24px;
+}
+#spinSettings output {
+  float: right;
+  color: var(--mint);
+}
+#spinSettings input[type='range'] {
+  display: block;
+  margin-top: 6px;
+  height: 22px;
+  padding: 0;
+}

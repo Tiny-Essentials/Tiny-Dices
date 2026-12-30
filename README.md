@@ -241,6 +241,61 @@ on existing dice. Cancelling the gesture or switching windows also returns
 the die to its original orientation. With reduced motion enabled, the return
 is immediate. The playground switch is under **Appearance → Drag Canvas dice to inspect**.
 
+### Stop a spin from your script
+
+Keep the returned dice and call each die's `stop()` at the moment you choose.
+With `rollInfinity` enabled, `stopTime` is ignored and `stopTimeout` is
+`null`. The animation repeats until you stop, replace or remove the die.
+
+```js
+const [first, second] = dice.roll('d6,d20', false, true);
+document.getElementById('stop-first').onclick = () => first.stop();
+document.getElementById('stop-second').onclick = () => second.stop();
+```
+
+The third argument enables infinite spin for `roll`, `rollDice`, `rollDices`
+and `rollExpression`. Use the second argument for `rollText(labels, true)`
+and the fourth for `insertDiceElement(result, max, canZero, true)`.
+For expressions, individual controls are in the returned `.dice` array.
+These examples use the built-in CSS and Canvas renderers.
+
+### Control an infinite Canvas spin
+
+Set `canvasSpin` in the constructor or assign `dice.canvasSpin` for future
+rolls. Each infinite Canvas die has its own `spin` controller. This includes
+text dice and Auto when it chooses Canvas.
+
+```js
+const dice = new TinyDices(container, undefined, {
+  renderer: 'canvas',
+  canvasSpin: { x: 90, y: 240, speed: 1, transitionMs: 300 },
+});
+const [first, second] = dice.roll('d6,d20', false, true);
+
+first.spin.set({ speed: 0.5 }); // Slow down this die only
+second.spin.set({ x: 0, y: -180 }); // Reverse Y and stop rotating on X
+```
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `speed` | 1 | Non-negative multiplier for both axes. Zero pauses the spin. |
+| `x`, `y` | Random per axis | Signed degrees per second before multiplication. Use zero to hold an axis. |
+| `transitionMs` | 180 | Time to blend velocities on a change or restart. Zero applies the new rate immediately. |
+
+A call to `spin.set()` changes only the supplied fields. Inspect the requested
+rates in `spin.settings`. Pausing keeps the die in place without revealing its
+result. Resume with `spin.set({ speed: 1 })`. Calling `die.stop()` ends the
+spin and reveals the original result. Stopped or replaced controllers report
+`spin.active === false` and return `false` from `set()`.
+
+For code shared with CSS, headless or finite rolls, use optional chaining
+such as `die.spin?.set({ speed: 2 })`. These rolls have no spin controller.
+
+In the playground, choose **Spin controls → Try 3 infinite dice**. Select a
+die to adjust it independently or leave **All active dice** selected. Use
+**Stop next** to stop one die at a time. In Compare mode, stops apply to both
+views while rate changes affect Canvas only.
+
 ### When the result appears
 
 When a replacement die has the same number of sides as the previous die at that

@@ -82,27 +82,82 @@ function faceFill(ctx, color) {
  */
 
 /**
+ * @typedef {Object} CanvasSpinOptions
+ * @property {number} [speed] Non-negative multiplier. Zero pauses without revealing.
+ * @property {number} [x] Signed degrees per second about the X axis.
+ * @property {number} [y] Signed degrees per second about the Y axis.
+ * @property {number} [transitionMs] Time to blend into a new velocity.
+ * @typedef {{readonly active:boolean, readonly settings:Readonly<Required<CanvasSpinOptions>>, set:(options:CanvasSpinOptions)=>boolean}} CanvasSpin
+ */
+
+/** @param {CanvasSpinOptions} options @param {CanvasSpinOptions} [defaults] */
+export function spinOptions(options, defaults = {}) {
+  if (!options || typeof options !== 'object' || Array.isArray(options))
+    throw new TypeError('Expected Canvas spin options.');
+  const {
+    speed = defaults.speed ?? 1,
+    x = defaults.x,
+    y = defaults.y,
+    transitionMs = defaults.transitionMs ?? 180,
+  } = options;
+  if (!Number.isFinite(speed) || speed < 0 || !Number.isFinite(transitionMs) || transitionMs < 0)
+    throw new RangeError('Spin speed and transitionMs must be finite and non-negative.');
+  for (const rate of [x, y]) {
+    if (rate !== undefined && (!Number.isFinite(rate) || !Number.isFinite(rate * speed)))
+      throw new RangeError('Spin axis rates must be finite numbers.');
+  }
+  return Object.freeze({ speed, x, y, transitionMs });
+}
+
+/**
+ * Integrate a cosine velocity ramp, then keep the requested signed speed.
+ * @param {number} rate Degrees per second, including the speed multiplier.
+ * @param {number} transitionMs
+ * @param {Axis} [previous]
+ */
+function infiniteAxis(rate, transitionMs, previous) {
+  const target = rate / 1000;
+  const angle = previous?.angle ?? 0;
+  const initial = previous?.speed ?? target;
+  const duration = previous ? transitionMs : 0;
+  const middle = (initial + target) / 2;
+  /** @param {number} elapsed @returns {Axis} */
+  return (elapsed) => {
+    if (elapsed >= duration) {
+      return {
+        angle: (angle + middle * duration + (elapsed - duration) * target) % 360,
+        speed: target,
+      };
+    }
+    const phase = (Math.PI * elapsed) / duration;
+    const delta = (target - initial) / 2;
+    return {
+      angle: (angle + middle * elapsed - (delta * duration * Math.sin(phase)) / Math.PI) % 360,
+      speed: initial + delta * (1 - Math.cos(phase)),
+    };
+  };
+}
+
+/**
  * Angles are in degrees and speeds in degrees/ms. Blend the incoming speed
  * into the new spin, then brake to an exact whole turn on a finite roll.
  * @param {number} rotation
  * @param {number} duration
- * @param {boolean} infinite
  * @param {Axis} [previous]
  */
-function spinAxis(rotation, duration, infinite, previous) {
+function spinAxis(rotation, duration, previous) {
   const origin = previous?.angle ?? 0;
   const initial = previous?.speed ?? 0;
   const distance = rotation - origin;
   // A short, fast roll can be followed by a much longer one. Limit the
   // handoff distance so the new trajectory never needs to reverse.
-  const blend = Math.min(180, duration / 3, initial ? distance / initial : Infinity);
-  const cruise = infinite ? rotation / duration : (2 * distance - initial * blend) / duration;
+  const blend = Math.min(180, duration / 3, initial > 0 ? distance / initial : Infinity);
+  const cruise = (2 * distance - initial * blend) / duration;
 
   /** @param {number} elapsed @returns {Axis} */
   return (elapsed) => {
     if (!previous) {
       const t = elapsed / duration;
-      if (infinite) return { angle: (rotation * t) % 360, speed: cruise };
       return {
         angle: ((rotation * (1 - Math.cos(Math.PI * t))) / 2) % 360,
         speed: (rotation * Math.PI * Math.sin(Math.PI * t)) / (2 * duration),
@@ -113,7 +168,6 @@ function spinAxis(rotation, duration, infinite, previous) {
     const length = braking ? duration - blend : blend;
     const time = braking ? elapsed - blend : elapsed;
     const base = braking ? origin + ((initial + cruise) * blend) / 2 : origin;
-    if (infinite && braking) return { angle: (base + time * cruise) % 360, speed: cruise };
     const from = braking ? cruise : initial;
     const to = braking ? 0 : cruise;
     const phase = (Math.PI * time) / length;
@@ -165,8 +219,21 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
   const duration = infinite ? 4000 : Math.max(1, dice.stopTime);
   const now = performance.now();
   const start = previous ? Math.max(previous.time, now - 32) : now;
-  const spinX = spinAxis(rotX, duration, infinite, previous?.x);
-  const spinY = spinAxis(rotY, duration, infinite, previous?.y);
+  const defaults = spinOptions(dice.canvasSpin, { x: rotX / 4, y: rotY / 4 });
+  let settings = Object.freeze({
+    speed: defaults.speed,
+    x: defaults.x ?? rotX / 4,
+    y: defaults.y ?? rotY / 4,
+    transitionMs: defaults.transitionMs,
+  });
+  let spinStart = start;
+  let paused = false;
+  let spinX = infinite
+    ? infiniteAxis(settings.x * settings.speed, settings.transitionMs, previous?.x)
+    : spinAxis(rotX, duration, previous?.x);
+  let spinY = infinite
+    ? infiniteAxis(settings.y * settings.speed, settings.transitionMs, previous?.y)
+    : spinAxis(rotY, duration, previous?.y);
   // A fresh cosine spin peaks halfway through. On a restart, both
   // axes are braking after the blend, so only sample that short interval.
   let peakDelay = duration / 2;
@@ -185,6 +252,36 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
   let time = start;
   let axisX = spinX(0);
   let axisY = spinY(0);
+  /** @type {CanvasSpin | undefined} */
+  const spin = infinite
+    ? {
+        get active() {
+          return spinning && !disposed;
+        },
+        get settings() {
+          return settings;
+        },
+        set(options) {
+          if (!spinning || disposed) return false;
+          const next = spinOptions(options, settings);
+          const x = next.x ?? settings.x,
+            y = next.y ?? settings.y;
+          const changed = next.speed !== settings.speed || x !== settings.x || y !== settings.y;
+          settings = Object.freeze({ ...next, x, y });
+          if (changed) {
+            // Anchor to the last displayed orientation, including mid-transition changes.
+            spinStart = paused ? Math.max(time, performance.now()) : time;
+            if (paused) {
+              paused = false;
+              frame = requestAnimationFrame(animate);
+            }
+            spinX = infiniteAxis(x * settings.speed, settings.transitionMs, axisX);
+            spinY = infiniteAxis(y * settings.speed, settings.transitionMs, axisY);
+          }
+          return true;
+        },
+      }
+    : undefined;
   // Keep the visible numbers until each face rotates out of view.
   const labels = previous?.labels ?? [];
   let activeModel = previous?.model ?? model;
@@ -392,9 +489,17 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
     if (!infinite && elapsed >= duration) {
       stop();
     } else {
-      axisX = spinX(elapsed);
-      axisY = spinY(elapsed);
-      frame = requestAnimationFrame(animate);
+      const phase = Math.max(0, time - spinStart);
+      axisX = spinX(phase);
+      axisY = spinY(phase);
+      // Keep the controller alive without repainting a stationary die.
+      paused =
+        infinite &&
+        activeModel === model &&
+        phase >= settings.transitionMs &&
+        axisX.speed === 0 &&
+        axisY.speed === 0;
+      if (!paused) frame = requestAnimationFrame(animate);
     }
     draw();
   }
@@ -511,6 +616,7 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
   frame = requestAnimationFrame(animate);
   return {
     canvas,
+    spin,
     peakDelay,
     updateSkin,
     updateInteraction,

@@ -78,7 +78,113 @@ function skin() {
     else d.updateDiceSkin(Number($('target').value));
   }
 }
+// One logical die can have two renderers in Compare mode.
+let controls = [];
+function selectedDice() {
+  const target = $('spinTarget').value;
+  return controls.filter(
+    (entry, i) => !entry.stopped && (target === 'all' || i === Number(target)),
+  );
+}
+function stopDice(entries) {
+  for (const entry of entries) {
+    for (const batch of active) batch.dice[entry.index].stop();
+    entry.stopped = true;
+  }
+  if (controls.every((entry) => entry.stopped)) finish(false);
+  else {
+    const left = controls.filter((entry) => !entry.stopped).length;
+    $('status').textContent = left + ' of ' + controls.length + ' still active';
+    refreshControls();
+  }
+}
+function updateSpin(change) {
+  for (const entry of selectedDice()) {
+    if (!entry.spin?.active) continue;
+    const settings = change(entry);
+    for (const batch of active) batch.dice[entry.index].spin?.set(settings);
+    entry.settings = entry.spin.settings;
+  }
+  refreshSpin();
+}
+const sliders = [
+  ['speed', 'spinSpeed', 'speedOut', '×'],
+  ['transitionMs', 'spinTransition', 'transitionOut', ' ms'],
+  ['x', 'spinX', 'xOut', '°/s'],
+  ['y', 'spinY', 'yOut', '°/s'],
+];
+function refreshSpin() {
+  const entries = selectedDice();
+  const adjustable = entries.filter((entry) => entry.spin?.active);
+  $('stopSelected').textContent = $('spinTarget').value === 'all' ? 'Stop all' : 'Stop selected';
+  $('spinSettings').hidden = !adjustable.length;
+  $('spinHint').textContent = adjustable.length
+    ? 'Canvas only · Negative rates reverse an axis. Pause keeps the result hidden.'
+    : 'Use an infinite Canvas roll for live speed and direction controls.';
+  if (!adjustable.length) return;
+  $('pauseSpin').textContent = adjustable.every((e) => e.spin.settings.speed === 0)
+    ? 'Resume'
+    : 'Pause';
+  for (const [key, id, out, unit] of sliders) {
+    const first = adjustable[0].spin.settings[key];
+    $(id).value = first;
+    $(out).textContent = adjustable.every((e) => e.spin.settings[key] === first)
+      ? first + unit
+      : 'Mixed';
+  }
+}
+function refreshControls() {
+  $('spinControls').hidden = !pending || !active.length;
+  if ($('spinControls').hidden) return;
+  const previous = $('spinTarget').value;
+  $('spinTarget').replaceChildren(new Option('All active dice', 'all'));
+  for (const entry of controls) {
+    const i = entry.index;
+    const option = new Option(
+      'Die ' + (i + 1) + ' · d' + last.sides[i] + (entry.stopped ? ' · stopped' : ''),
+      i,
+    );
+    option.disabled = entry.stopped;
+    $('spinTarget').add(option);
+    if (!entry.stopped && previous === String(i)) option.selected = true;
+    entry.spin = active.find((batch) => batch.dice[i].spin)?.dice[i].spin;
+    if (entry.spin) {
+      entry.initial ??= entry.spin.settings;
+      if (entry.settings) entry.spin.set(entry.settings);
+      entry.settings = entry.spin.settings;
+    }
+  }
+  refreshSpin();
+}
+$('spinTarget').onchange = refreshSpin;
+$('stopSelected').onclick = () => stopDice(selectedDice());
+$('stopNext').onclick = () => stopDice([controls.find((e) => !e.stopped)]);
+for (const [key, id] of sliders) {
+  $(id).oninput = () => updateSpin(() => ({ [key]: $(id).valueAsNumber }));
+}
+$('pauseSpin').onclick = () => {
+  const resume = $('pauseSpin').textContent === 'Resume';
+  updateSpin((entry) => {
+    const { speed } = entry.spin.settings;
+    if (speed) entry.previousSpeed = speed;
+    return { speed: resume ? entry.previousSpeed || 1 : 0 };
+  });
+};
+$('reverseSpin').onclick = () =>
+  updateSpin(({ spin }) => ({ x: -spin.settings.x, y: -spin.settings.y }));
+$('resetSpin').onclick = () => updateSpin((entry) => entry.initial);
+$('spinDemo').onclick = safe(() => {
+  if (primary().destroyed) create();
+  if (!names().includes('canvas')) selectMode('canvas');
+  $('expression').value = 'd6,d12,d20';
+  $('operation').value = 'roll';
+  $('infinite').checked = true;
+  sync();
+  launch();
+});
 function clear() {
+  controls = [];
+  $('spinControls').hidden = true;
   clearTimeout(timer);
   for (const d of Object.values(engines)) d.clearDiceArea();
   active = [];
@@ -191,6 +297,7 @@ function history() {
   if (!records.length) $('entries').append(el('p', 'No rolls yet.'));
 }
 function finish(manual) {
+  $('spinControls').hidden = true;
   clearTimeout(timer);
   if (manual) for (const { dice } of active) for (const d of dice) d.stop();
   if (pending) {
@@ -229,9 +336,12 @@ function selectMode(value) {
     const existing = active.find((item) => item.name === name);
     if (existing) return existing;
     const copy = mirror(name);
-    if ($('stop').disabled) copy.dice.forEach((d) => d.stop());
+    copy.dice.forEach((die, i) => {
+      if (!pending || controls[i]?.stopped) die.stop();
+    });
     return copy;
   });
+  refreshControls();
   if ($('stop').disabled) finish(false);
   else if (!last.infinite) {
     clearTimeout(timer);
@@ -333,6 +443,9 @@ function launch(preview = false) {
     sides.forEach((max, i) => $('target').add(new Option('Die ' + (i + 1) + ' · d' + max, i)));
   }
   pending = true;
+  controls = dice.map((_, index) => ({ index, stopped: false }));
+  $('spinTarget').value = 'all';
+  refreshControls();
   $('result').replaceChildren(el('p', infinite ? 'Stop the dice to see the result.' : 'Rolling…'));
   tabs('reports', 'result');
   snapshot();
@@ -341,8 +454,10 @@ function launch(preview = false) {
   if (!dice.length) {
     finish(false);
     $('status').textContent = 'Number only · no rendering';
-  } else if (preview) finish(true);
-  else if (!infinite) timer = setTimeout(() => finish(false), d.stopTime + 30);
+  } else if (!infinite) {
+    if (preview) finish(true);
+    else timer = setTimeout(() => finish(false), d.stopTime + 30);
+  }
 }
 $('config').onsubmit = (e) => {
   e.preventDefault();
@@ -457,6 +572,7 @@ $('state').onclick = safe(() => {
     Object.values(engines).map((d) => ({
       renderer: d.renderer,
       resolvedRenderer: d.resolvedRenderer,
+      canvasSpin: d.canvasSpin,
       canvasInteraction: d.canvasInteraction,
       canvasPolyhedra: d.canvasPolyhedra,
       canvasModels: d.canvasModels,

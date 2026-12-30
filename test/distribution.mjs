@@ -21,6 +21,7 @@ assert.deepEqual(api.options.map((option) => option.name).sort(), [
   'canvasInteraction',
   'canvasModels',
   'canvasPolyhedra',
+  'canvasSpin',
   'maxValue',
   'renderer',
 ]);

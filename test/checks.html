@@ -968,6 +968,84 @@
           await frame();
           check(read() === stopped, 'Movement after stop()');
         });
+        add(
+          motion,
+          'Infinite spins survive multiple cycles and stop independently',
+          async (ctx) => {
+            const { make, win, equal, check } = ctx;
+            const d = make();
+            d.stopTime = 45;
+            // Step the isolated renderer clock without depending on iframe visibility.
+            const request = win.requestAnimationFrame,
+              cancel = win.cancelAnimationFrame;
+            const pending = new Map();
+            let id = 0;
+            if (mode === 'canvas') {
+              win.requestAnimationFrame = (fn) => {
+                pending.set(++id, fn);
+                return id;
+              };
+              win.cancelAnimationFrame = (key) => pending.delete(key);
+            }
+            try {
+              const dice = d.rollExpression('d6 + d20', false, true).dice;
+              dice.push(d.rollText(['Hit', 'Miss'], true));
+              const nodes = [...d.diceArea.children];
+              const before = dice.map((die) => die.sequence.slice());
+              for (const die of dice) equal(die.stopTimeout, null, 'No automatic stop');
+              await pause(100);
+              const start = win.performance.now();
+              const step = (ms) => {
+                if (mode === 'canvas') {
+                  const callbacks = [...pending.values()];
+                  pending.clear();
+                  for (const fn of callbacks) fn(start + ms);
+                } else {
+                  for (const node of nodes) {
+                    for (const animation of node.firstChild.getAnimations()) {
+                      check(
+                        animation.effect.getTiming().iterations === Infinity &&
+                          animation.playState === 'running',
+                        'Unbounded CSS playback',
+                      );
+                      animation.currentTime = ms;
+                    }
+                  }
+                }
+                return nodes.map(({ firstChild: node }) =>
+                  mode === 'css' ? win.getComputedStyle(node).transform : node.toDataURL(),
+                );
+              };
+              const initial = step(3600123);
+              const later = step(3600160);
+              check(
+                initial.every((value, i) => value !== later[i]),
+                'Still spinning beyond stopTime',
+              );
+              equal(
+                dice.map((die) => die.sequence),
+                before,
+                'No timed face reveal',
+              );
+              dice[0].stop();
+              front(ctx, nodes[0], dice[0]);
+              const stopped = step(3600200);
+              const next = step(3600240);
+              check(
+                stopped[0] === next[0] && stopped[1] !== next[1] && stopped[2] !== next[2],
+                'Stopping one die leaves the others spinning',
+              );
+              for (let i = 1; i < dice.length; i++) {
+                dice[i].stop();
+                front(ctx, nodes[i], dice[i]);
+              }
+              equal(pending.size, 0, 'No pending frames after last stop');
+            } finally {
+              win.requestAnimationFrame = request;
+              win.cancelAnimationFrame = cancel;
+            }
+          },
+        );
         add(motion, 'Automatic stop with a 45 ms stopTime', async (ctx) => {
           const d = ctx.make();
           d.stopTime = 45;
@@ -1654,6 +1732,83 @@
       );
       scenario(
         motion,
+        'Live Canvas speed, signed rates, pause, resume and stop',
+        (ctx) => {
+          const { make, win, check, equal, rejects } = ctx;
+          const d = make('canvas', { canvasSpin: { x: 0, y: 90, transitionMs: 0 } });
+          const request = win.requestAnimationFrame,
+            cancel = win.cancelAnimationFrame;
+          const queue = new Map();
+          let id = 0;
+          win.requestAnimationFrame = (fn) => {
+            queue.set(++id, fn);
+            return id;
+          };
+          win.cancelAnimationFrame = (key) => queue.delete(key);
+          let now = win.performance.now() + 100;
+          function step(delay) {
+            now += delay;
+            const frames = [...queue.values()];
+            queue.clear();
+            for (const fn of frames) fn(now);
+          }
+          try {
+            const die = d.rollDice(6, false, true);
+            const pixels = () => d.diceArea.querySelector('canvas').toDataURL();
+            const spin = die.spin;
+            equal(spin.settings, { speed: 1, x: 0, y: 90, transitionMs: 0 }, 'Initial rates');
+            const before = die.sequence.slice();
+            step(0);
+            const start = pixels();
+            spin.set({ speed: 2 });
+            step(250);
+            check(start !== pixels(), 'Speed multiplier advances the die');
+            spin.set({ y: -90 });
+            step(250);
+            check(start === pixels(), 'Equal opposite rates restore orientation');
+            spin.set({ speed: 0 });
+            step(1);
+            const paused = pixels();
+            step(60000);
+            check(paused === pixels() && spin.active, 'Paused without revealing');
+            equal(queue.size, 0, 'No spin loop while paused');
+            equal(die.sequence, before, 'Unchanged labels');
+            rejects(() => spin.set({ speed: -1 }));
+            rejects(() => spin.set({ x: Infinity }));
+            rejects(() => spin.set({ transitionMs: NaN }));
+            equal(spin.settings.speed, 0, 'Invalid edit leaves state unchanged');
+            spin.set({ speed: 1, x: 180, y: 0, transitionMs: 500 });
+            step(100);
+            check(paused !== pixels(), 'Resumed on X');
+            const turning = pixels();
+            spin.set({ x: -270, transitionMs: 300 });
+            step(0);
+            check(turning === pixels(), 'No jump during transition');
+            step(350);
+            const next = d.roll('d8')[0];
+            check(!spin.active && !spin.set({ speed: 3 }), 'Replaced handle is inactive');
+            check(!next.spin, 'Finite roll has no controller');
+            step(40);
+            next.stop();
+            front(ctx, d.diceArea.firstChild, next);
+            const text = d.rollText(['Sun', 'Moon'], true);
+            check(text.spin.set({ speed: 0 }), 'Text die supports pause');
+            text.stop();
+            check(!text.spin.active && !text.spin.set({ speed: 1 }), 'Stop is final');
+            equal(text.sequence[0], text.result, 'Text result revealed');
+            const css = make('css').rollDice(6, false, true);
+            check(!css.spin, 'CSS keeps native playback');
+            css.stop();
+          } finally {
+            d.clearDiceArea();
+            win.requestAnimationFrame = request;
+            win.cancelAnimationFrame = cancel;
+          }
+        },
+        'canvas',
+      );
+      scenario(
+        motion,
         'Canvas restarts preserve the visible frame across batch sizes',
         (ctx) => {
           const { make, check, equal, win } = ctx;
@@ -1701,6 +1856,11 @@
             check(pixels()[0] === later, 'Finite to infinite handoff');
             advance(282);
             check(pixels()[0] !== later, 'Infinite spin continued');
+            advance(3600123);
+            const afterHour = pixels()[0];
+            advance(3600156);
+            check(pixels()[0] !== afterHour, 'Still spinning after a simulated hour');
+            equal(pending.size, 1, 'Exactly one active animation loop');
             single.stop();
             equal(pending.size, 0, 'No pending frames after stop');
             front(ctx, d.diceArea.firstChild, single);

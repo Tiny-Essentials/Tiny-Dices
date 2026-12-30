@@ -74,6 +74,14 @@ before any visual reveal.
   to disable the gesture on current and future dice.
 - Finite rolls reveal near peak speed. For an infinite spin, call
   `const die = dice.rollDice(20, false, true)` then `die.stop()`.
+  Each die stops independently. Infinite spins ignore `stopTime` and have
+  `stopTimeout === null`. Replacing or removing dice ends their animations.
   At rest, `die.sequence[0]` shows the outcome on a rendered die.
+- For infinite Canvas rolls, `dice.canvasSpin` configures future spins.
+  Use `die.spin?.set({ speed: 0.5, x: 90, y: -180, transitionMs: 300 })`
+  for live changes. X and Y are signed degrees per second. Speed multiplies
+  both rates. Zero pauses without revealing the outcome. Read `die.spin?.settings`
+  for the target rates. A stopped or replaced controller rejects updates
+  by returning false.
 - `dice.clearDiceArea()` removes the current batch and releases its resources.
   Call `dice.destroy()` when disposing of the instance.

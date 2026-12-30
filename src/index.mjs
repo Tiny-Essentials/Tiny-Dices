@@ -1,7 +1,7 @@
 import { uploadFaceImage, watchFaceImage } from './faceImage.mjs';
 import { canvasModelPacks, models } from './dieModels.mjs';
 /** @typedef {import('./dieModels.mjs').CanvasModel} CanvasModel */
-import { canUseCanvas, createCanvasDie } from './canvas.mjs';
+import { canUseCanvas, createCanvasDie, spinOptions } from './canvas.mjs';
 import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
 import TinySimpleDice from './tiny-modules/libs/TinySimpleDice.mjs';
 import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
@@ -10,6 +10,7 @@ import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
  * @typedef {Object} DiceOptions
  * @property {'css'|'canvas'|'auto'} [renderer='auto'] Built-in renderer.
  * @property {boolean} [autoResizeImages=true] Fit images proportionally to the face texture.
+ * @property {import('./canvas.mjs').CanvasSpinOptions} [canvasSpin] Defaults for new infinite Canvas rolls.
  * @property {boolean} [canvasInteraction=true] Drag settled Canvas dice to inspect other faces.
  * @property {boolean} [canvasPolyhedra=true] Select from the allowed Canvas models.
  * @property {readonly CanvasModel[]} [canvasModels] Allowed polyhedra, defaulting to all.
@@ -19,6 +20,7 @@ import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
 
 /**
  * @typedef {Object} PreDiceResult
+ * @property {import('./canvas.mjs').CanvasSpin} [spin] Available on infinite Canvas rolls.
  * @property {number[]} sequence The sequence of values shown on each face.
  * @property {() => number[]} reRollDice Function that re-rolls the dice and returns the new sequence.
  * @property {() => void} stop Function that stops the dice rolling.
@@ -44,6 +46,7 @@ import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
 
 /**
  * @typedef {Object} CubeResult
+ * @property {import('./canvas.mjs').CanvasSpin} [spin]
  * @property {HTMLDivElement} cube - The DOM element representing the cube container.
  * @property {number[]} sequence - The final sequence of values shown on each face.
  * @property {() => number[]} reRollDice - Function that re-rolls the dice and returns the new sequence.
@@ -136,6 +139,17 @@ class TinyDices {
     if (this.#autoResizeImages === value) return;
     this.#autoResizeImages = value;
     this.#bgImgReady = uploadFaceImage(this, value ? this.#bgImg : null);
+  }
+
+  #canvasSpin = spinOptions({});
+
+  get canvasSpin() {
+    return this.#canvasSpin;
+  }
+
+  /** @param {import('./canvas.mjs').CanvasSpinOptions} options */
+  set canvasSpin(options) {
+    this.#canvasSpin = spinOptions(options);
   }
 
   #canvasInteraction = true;
@@ -273,6 +287,7 @@ class TinyDices {
     }
     const { maxValue = 0, allowZero = false } = options;
     this.autoResizeImages = options.autoResizeImages ?? true;
+    this.canvasSpin = options.canvasSpin ?? {};
     this.canvasInteraction = options.canvasInteraction ?? true;
     this.canvasPolyhedra = options.canvasPolyhedra ?? true;
     this.canvasModels = options.canvasModels;
@@ -891,7 +906,7 @@ class TinyDices {
       if (canZero || labels.length !== max || !Number.isInteger(result) || result < 1 || result > max)
         throw new RangeError('Text faces require one-based values and one label per outcome.');
     }
-    const { cube, sequence, stop, reRollDice, stopTimeout } = this.#createCube(
+    const { cube, sequence, stop, reRollDice, stopTimeout, spin } = this.#createCube(
       result,
       max,
       canZero,
@@ -902,7 +917,7 @@ class TinyDices {
       throw new Error('insertDiceElement: invalid cube sequence returned.');
 
     this.diceArea.appendChild(cube);
-    return { sequence, stop, reRollDice, stopTimeout };
+    return { sequence, stop, reRollDice, stopTimeout, ...(spin && { spin }) };
   }
 
   /**
@@ -1013,7 +1028,8 @@ class TinyDices {
         container.style.justifyContent = 'center';
       } else {
         wrapper.className = `cube-wrapper${rollInfinity ? ' spin-infinite' : ''}`;
-        wrapper.style.animation = `tinyDiceSpinCubeCustom ${this.#stopTime}ms ease-in-out forwards`;
+        if (!rollInfinity)
+          wrapper.style.animation = `tinyDiceSpinCubeCustom ${this.#stopTime}ms ease-in-out forwards`;
         wrapper.style.setProperty('--rotX', `${rotX}deg`);
         wrapper.style.setProperty('--rotY', `${rotY}deg`);
       }
@@ -1120,7 +1136,10 @@ class TinyDices {
       // Insert the cube
       container.appendChild(wrapper);
       this.#addElement(diceElements);
-      return { cube: container, sequence, stop, reRollDice: () => randomizeFaces(), stopTimeout };
+      return {
+        cube: container, sequence, stop, reRollDice: () => randomizeFaces(), stopTimeout,
+        ...(view?.spin && { spin: view.spin }),
+      };
     };
   }
 
@@ -1156,6 +1175,7 @@ class TinyDices {
       const data = this.insertDiceElement(cube.result, max, canZero, rollInfinity, labels);
       cube.sequence = data.sequence;
       cube.reRollDice = data.reRollDice;
+      if (data.spin) cube.spin = data.spin;
       cube.stop = data.stop;
       cube.stopTimeout = data.stopTimeout;
     }
@@ -1183,6 +1203,7 @@ class TinyDices {
         return decode(die.sequence);
       },
       reRollDice: () => decode(die.reRollDice()),
+      ...(die.spin && { spin: die.spin }),
       stop: die.stop,
       stopTimeout: die.stopTimeout,
     };

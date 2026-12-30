@@ -219,6 +219,43 @@
             </div>
           </div>
         </div>
+        <div class="card" id="spinPanel">
+          <div class="bar">
+            <h2>Spin controls</h2>
+            <button id="spinDemo">Try 3 infinite dice</button>
+          </div>
+          <section id="spinControls" hidden>
+            <div class="spinRow">
+              <select id="spinTarget" aria-label="Dice to control"></select>
+              <button id="stopSelected">Stop all</button>
+              <button id="stopNext">Stop next</button>
+            </div>
+            <p id="spinHint"></p>
+            <div id="spinSettings">
+              <label
+                >Speed <output id="speedOut"></output>
+                <input id="spinSpeed" type="range" min="0" max="4" step="0.05" />
+              </label>
+              <label
+                >Transition <output id="transitionOut"></output>
+                <input id="spinTransition" type="range" min="0" max="3000" step="10" />
+              </label>
+              <label
+                >X rotation <output id="xOut"></output>
+                <input id="spinX" type="range" min="-1080" max="1080" step="15" />
+              </label>
+              <label
+                >Y rotation <output id="yOut"></output>
+                <input id="spinY" type="range" min="-1080" max="1080" step="15" />
+              </label>
+              <div class="spinRow">
+                <button id="pauseSpin">Pause</button>
+                <button id="reverseSpin">Reverse</button>
+                <button id="resetSpin">Reset spin</button>
+              </div>
+            </div>
+          </section>
+        </div>
         <div class="card results">
           <div class="tabs" id="reports">
             <button class="active" data-tab="result">Result</button
