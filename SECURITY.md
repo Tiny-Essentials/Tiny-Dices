@@ -2,7 +2,7 @@
 
 ## Report a vulnerability privately
 
-Email [tiny@tiny@pony.house](mailto:tiny@tiny@pony.house) or use **Report a vulnerability**
+Email [tiny@pony.house](mailto:tiny@pony.house) or use **Report a vulnerability**
 on the [GitHub Security page](https://github.com/Tiny-Essentials/Tiny-Dices/security)
 if the option is available.
 
