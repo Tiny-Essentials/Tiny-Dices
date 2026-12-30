@@ -29,7 +29,7 @@ import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
 
 /**
  * @typedef {Object} DiceElement
- * @property {{max: number, sequence: number[]}} [roll] Built-in face values in display order.
+ * @property {{max: number, sequence: number[], labels?: readonly string[]}} [roll] Built-in face values in display order.
  * @property {() => void} [updateSkin]
  * @property {() => import('./canvas.mjs').CanvasMotion | undefined} [motion]
  * @property {() => void} [dispose]
@@ -46,6 +46,16 @@ import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
  * @property {NodeJS.Timeout|null} stopTimeout - stopTimeout Reference to the timeout controlling the cube stop, or null if not set.
  * @property {() => void} stop - Function that stops the cube rolling.
  */
+
+/** @param {readonly string[]} labels @returns {readonly string[]} */
+function copyLabels(labels) {
+  if (!Array.isArray(labels) || !labels.length)
+    throw new TypeError('Expected a non-empty array of text labels.');
+  const faces = Array.from(labels);
+  if (faces.some((label) => typeof label !== 'string' || !label.trim()))
+    throw new TypeError('Each face must have a non-empty text label.');
+  return Object.freeze(faces);
+}
 
 /**
  * TinyDices - JavaScript class for rendering animated 3D dice with CSS or transparent Canvas.
@@ -183,7 +193,7 @@ class TinyDices {
    * Creates a new TinyDices instance attached to a specified HTML element.
    *
    * @param {HTMLElement|DiceOptions|null} [diceBase] - Container or options for headless use.
-   * @param {(result: number, max: number, canZero?: boolean, rollInfinity?: boolean) => CubeResult} [createCubeScript=null]
+   * @param {(result: number, max: number, canZero?: boolean, rollInfinity?: boolean, labels?: readonly string[]) => CubeResult} [createCubeScript=null]
    *        - Optional function to override the internal cube creation logic.
    *          If provided, it will be used instead of the built-in method.
    *
@@ -813,20 +823,27 @@ class TinyDices {
    * @throws {Error} If `this.diceArea` is not a valid HTMLElement.
    * @throws {Error} If `this.#createCube` is not a function.
    * @throws {Error} If cube creation fails or returns an invalid sequence.
+   * @param {readonly string[]} [labels] Display labels for one-based values.
    * @returns {PreDiceResult} - An object with the array representing the values on every face of the selected model.
    */
-  insertDiceElement(result, max = this.maxValue, canZero = this.allowZero, rollInfinity) {
+  insertDiceElement(result, max = this.maxValue, canZero = this.allowZero, rollInfinity, labels) {
     if (typeof HTMLElement === 'undefined' || !(this.diceArea instanceof HTMLElement))
       throw new Error('insertDiceElement: this.diceArea is not a valid HTMLElement.');
 
     if (typeof this.#createCube !== 'function')
       throw new Error('insertDiceElement: this.#createCube is not a valid function.');
 
+    if (labels !== undefined) {
+      labels = copyLabels(labels);
+      if (canZero || labels.length !== max || !Number.isInteger(result) || result < 1 || result > max)
+        throw new RangeError('Text faces require one-based values and one label per outcome.');
+    }
     const { cube, sequence, stop, reRollDice, stopTimeout } = this.#createCube(
       result,
       max,
       canZero,
       rollInfinity,
+      labels,
     );
     if (!Array.isArray(sequence))
       throw new Error('insertDiceElement: invalid cube sequence returned.');
@@ -896,9 +913,10 @@ class TinyDices {
      * @param {boolean} [canZero=this.allowZero]
      * @param {boolean} [rollInfinity=false]
      *
+     * @param {readonly string[]} [labels]
      * @returns {CubeResult}
      */
-    this.#createCube = (result, max, canZero = this.allowZero, rollInfinity = false) => {
+    this.#createCube = (result, max, canZero = this.allowZero, rollInfinity = false, labels) => {
       // Container
       /** @type {DiceElement} */
       const diceElements = { faces: [], container: null, wrapper: null };
@@ -915,16 +933,20 @@ class TinyDices {
       /** @type {number[]} */
       const sequence = [];
       const model = this.resolvedRenderer === 'canvas' ? this.#canvasModel(max) : 6;
-      diceElements.roll = { max, sequence };
+      diceElements.roll = { max, sequence, labels };
+      /** @type {(number|string)[]} */
+      const displayed = labels ? [] : sequence;
       let view = null;
       if (this.resolvedRenderer === 'canvas') {
         const motion = previous?.motion?.();
-        view = createCanvasDie(this, sequence, rotX, rotY, rollInfinity, container, model, motion);
+        view = createCanvasDie(this, displayed, rotX, rotY, rollInfinity, container, model, motion);
         // A real context can still fail to allocate after the capability probe.
         if (!view) this.#automaticRenderer = 'css';
       }
       const faceCount = view ? model : 6;
-      const reuseFaces = prior?.max === max && prior.sequence.length === faceCount;
+      const reuseFaces =
+        prior?.max === max && prior.sequence.length === faceCount &&
+        (prior.labels === labels || (labels && labels.every((label, i) => prior.labels?.[i] === label)));
       if (reuseFaces) sequence.push(...prior.sequence);
       const wrapper = view?.canvas ?? document.createElement('div');
       diceElements.wrapper = wrapper;
@@ -944,9 +966,10 @@ class TinyDices {
 
       let revealed = false;
       const renderFaces = () => {
+        if (labels) sequence.forEach((value, i) => (displayed[i] = labels[value - 1]));
         if (view) view.render(revealed);
         else {
-          sequence.forEach((value, index) => {
+          displayed.forEach((value, index) => {
             let face = diceElements.faces[index];
             if (!face) {
               face = document.createElement('div');
@@ -956,6 +979,13 @@ class TinyDices {
               diceElements.faces.push(face);
             }
             face.textContent = String(value);
+            if (labels) {
+              face.style.fontSize = Math.min(32, 90 / Math.sqrt(Array.from(String(value)).length)) + 'px';
+              face.style.textAlign = 'center';
+              face.style.overflowWrap = 'anywhere';
+              face.style.lineHeight = '1';
+              face.style.overflow = 'hidden';
+            }
           });
         }
         return sequence;
@@ -980,8 +1010,10 @@ class TinyDices {
           sequence.push(roll);
           countSeq.add(roll);
         }
-        if (!revealed && sequence[0] === result) {
-          const other = sequence.findIndex((value) => value !== result);
+        const matches = (/** @type {number} */ value) =>
+          labels ? labels[value - 1] === labels[result - 1] : value === result;
+        if (!revealed && matches(sequence[0])) {
+          const other = sequence.findIndex((value) => !matches(value));
           if (other > 0) [sequence[0], sequence[other]] = [sequence[other], sequence[0]];
         }
         return renderFaces();
@@ -1054,8 +1086,9 @@ class TinyDices {
    * @param {number} max
    * @param {boolean} canZero
    * @param {boolean} [rollInfinity]
+   * @param {readonly string[]} [labels]
    */
-  #renderRoll(result, max, canZero, rollInfinity) {
+  #renderRoll(result, max, canZero, rollInfinity, labels) {
     /** @type {DiceResult} */
     const cube = {
       reRollDice: () => [],
@@ -1065,13 +1098,39 @@ class TinyDices {
       result,
     };
     if (this.#existsHtml()) {
-      const data = this.insertDiceElement(cube.result, max, canZero, rollInfinity);
+      const data = this.insertDiceElement(cube.result, max, canZero, rollInfinity, labels);
       cube.sequence = data.sequence;
       cube.reRollDice = data.reRollDice;
       cube.stop = data.stop;
       cube.stopTimeout = data.stopTimeout;
     }
     return cube;
+  }
+
+  /**
+   * Append a text die. Repeated entries give a label more chances to win.
+   * @param {readonly string[]} labels
+   * @param {boolean} [rollInfinity=false]
+   * @param {number} [index] Optional zero-based outcome for replay.
+   */
+  rollText(labels, rollInfinity = false, index) {
+    const faces = copyLabels(labels);
+    const selected = index === undefined ? this.#rollNumber(faces.length, false) - 1 : index;
+    if (!Number.isInteger(selected) || selected < 0 || selected >= faces.length)
+      throw new RangeError('Text face index is out of range.');
+    const die = this.#renderRoll(selected + 1, faces.length, false, rollInfinity, faces);
+    /** @param {number[]} values */
+    const decode = (values) => values.map((value) => faces[value - 1]);
+    return {
+      result: faces[selected],
+      index: selected,
+      get sequence() {
+        return decode(die.sequence);
+      },
+      reRollDice: () => decode(die.reRollDice()),
+      stop: die.stop,
+      stopTimeout: die.stopTimeout,
+    };
   }
 
   /**

@@ -605,6 +605,39 @@
       }
       for (const mode of ['css', 'canvas']) {
         const add = (group, name, fn) => scenario(group, name, fn, mode);
+        add(visuals, 'Text dice, weighted slots and replay', ({ make, equal, check, rejects }) => {
+          const d = make(mode, { allowZero: true });
+          const labels = ['Fire', 'Ice', 'Ice', '🌙', 'Água', '<b>Trap</b>', 'No but', 'Wind'];
+          const die = d.rollText(labels, true, 5);
+          check(die.sequence[0] !== die.result, 'Hidden before stop');
+          die.stop();
+          equal(die.result, '<b>Trap</b>', 'Literal label');
+          equal(die.sequence[0], die.result, 'Text front');
+          const area = d.diceArea;
+          check(!area.querySelector('b'), 'No markup injection');
+          equal(
+            mode === 'css'
+              ? area.querySelector('.face1').textContent
+              : area.querySelector('canvas').getAttribute('aria-label'),
+            die.result,
+            'Rendered label',
+          );
+          const next = d.replaceDice(() => d.rollText(labels, true, 2));
+          equal(next.sequence, die.sequence, 'Previous labels preserved');
+          next.stop();
+          equal(next.sequence[0], 'Ice', 'New label');
+          check(
+            next.reRollDice().every((v) => labels.includes(v)),
+            'Reroll labels',
+          );
+          const numeric = d.replaceDice(() => d.rollDice(8));
+          numeric.stop();
+          check(
+            numeric.sequence.every((v) => typeof v === 'number'),
+            'No label leakage',
+          );
+          rejects(() => d.rollText(['', 'Fire']));
+        });
         for (const zero of [false, true])
           for (const max of [0, 1, 2, 3, 5, 6, 7, 20, 100, 999999]) {
             add(

@@ -147,6 +147,11 @@ function summary() {
       last.method + ' · ' + last.values.length + (last.values.length === 1 ? ' die' : ' dice'),
     ),
   );
+  if (last.method === 'rollText') {
+    box.append(el('b', last.total), info);
+    $('result').replaceChildren(box);
+    return;
+  }
   const calc = el('div', '');
   calc.className = 'calc';
   for (const step of last.steps ?? [{ tokens: [last.values.join(' + ')], total: last.total }]) {
@@ -173,7 +178,7 @@ function history() {
     button.title = 'View roll details';
     button.onclick = () => json(r);
     entry.append(el('time', r.time), button, el('b', r.total));
-    if (['rollExpression', 'roll', 'rollDices'].includes(r.method)) {
+    if (['rollExpression', 'roll', 'rollDices', 'rollText'].includes(r.method)) {
       const reuse = el('button', 'Edit');
       reuse.className = 'reuse';
       reuse.onclick = () => loadRoll(r, false);
@@ -198,6 +203,10 @@ function finish(manual) {
   snapshot();
 }
 function mirror(name) {
+  if (last.method === 'rollText') {
+    const die = engines[name].rollText(last.labels, last.infinite, last.index);
+    return { name, dice: [die] };
+  }
   const dice = last.values.map((result, i) => ({
     ...engines[name].insertDiceElement(result, last.sides[i], last.zero, last.infinite),
     result,
@@ -233,7 +242,8 @@ function launch(preview = false) {
   if (d.destroyed) throw Error('Recreate the instances in the API tab.');
   configure();
   const { input, method } = rollRequest();
-  const zero = d.allowZero,
+  const labels = method === 'rollText' ? parseLabels(input) : undefined;
+  const zero = labels ? false : d.allowZero,
     infinite = $('infinite').checked;
   const fixed = $('fixed').valueAsNumber;
   if (
@@ -266,6 +276,10 @@ function launch(preview = false) {
     values;
   try {
     switch (method) {
+      case 'rollText':
+        dice = d.replaceDice(() => [d.rollText(labels, infinite)]);
+        total = dice[0].result;
+        break;
       case 'rollExpression':
         ({ dice, final: total, steps } = d.rollExpression(input, zero, infinite));
         break;
@@ -300,7 +314,9 @@ function launch(preview = false) {
   last = {
     time: new Date().toLocaleTimeString('en-US'),
     method,
-    input: sizes || steps ? input : method + '(' + d.maxValue + ')',
+    labels,
+    index: labels ? dice[0].index : undefined,
+    input: sizes || steps || labels ? input : method + '(' + d.maxValue + ')',
     sides,
     values,
     total,
@@ -403,7 +419,17 @@ for (const n of packs.all) {
   label.append(input);
   $('modelFilters').append(label);
 }
+function parseLabels(input) {
+  const labels = input.split(/[,\n]/).map((s) => s.trim());
+  if (labels.some((s) => !s))
+    throw Error('Enter one label per face, separated by commas or new lines.');
+  return labels;
+}
 function sync() {
+  const text = $('operation').value === 'rollText';
+  $('inputLabel').textContent = text ? 'Face labels (comma or line break)' : 'Expression or list';
+  $('zero').disabled = text;
+  $('max').disabled = text;
   $('time').value = ($('duration').value / 1000).toFixed(1) + ' s';
   $('fixed').disabled = $('operation').value !== 'insertDiceElement';
   $('expression').disabled = ['rollDice', 'rollNumber', 'insertDiceElement'].includes(
@@ -414,6 +440,7 @@ function sync() {
 for (const id of ['duration', 'infinite', 'operation']) $(id).oninput = sync;
 $('parse').onclick = safe(() => {
   const { input, method } = rollRequest();
+  if (method === 'rollText') return json({ labels: parseLabels(input) });
   json(
     method === 'rollExpression'
       ? { expression: primary().parseExpression(input) }
@@ -535,6 +562,28 @@ $('custom').onclick = safe(() => {
 
 // Category, name, input, explanation and optional roll settings.
 const examples = [
+  [
+    'RPG text',
+    'Fate oracle',
+    'Yes, No, Maybe, Yes and, No but, Twist',
+    'Ask a question and roll for a narrative answer.',
+    { method: 'rollText' },
+  ],
+  [
+    'RPG text',
+    'Weighted encounter',
+    'Quiet, Quiet, Quiet, Tracks, Patrol, Ambush',
+    'Quiet occupies three of the six slots.',
+    { method: 'rollText' },
+  ],
+  [
+    'RPG text',
+    'Damage type',
+    'Fire, Ice, Poison, Shock, Acid, Light, Dark, Wind',
+    'Roll an eight-sided elemental die.',
+    { method: 'rollText' },
+  ],
+  ['RPG text', 'Coin toss', 'Heads, Tails', 'A two-sided decision.', { method: 'rollText' }],
   [
     'Arithmetic',
     'Split damage',

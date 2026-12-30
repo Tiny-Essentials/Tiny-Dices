@@ -84,3 +84,17 @@ try {
 } finally {
   Math.random = random;
 }
+
+const textDice = new TinyDices({ allowZero: true });
+const choices = Object.freeze(['Quiet', 'Quiet', 'Ambush']);
+const textRoll = textDice.rollText(choices);
+assert.equal(textRoll.result, choices[textRoll.index]);
+assert.equal(typeof textRoll.result, 'string');
+assert.deepEqual(textRoll.sequence, []);
+assert.equal(textDice.rollText(choices, false, 0).index, 0);
+assert.equal(textDice.rollText(choices, false, 1).result, 'Quiet');
+assert.equal(textDice.rollText(choices, false, 2).result, 'Ambush');
+for (const invalid of [[], 'Quiet', [' '], ['Fire', 3], Array(3)])
+  assert.throws(() => textDice.rollText(invalid), TypeError);
+for (const index of [-1, 1.5, 3])
+  assert.throws(() => textDice.rollText(choices, false, index), RangeError);

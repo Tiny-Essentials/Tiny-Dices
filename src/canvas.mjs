@@ -78,7 +78,7 @@ function faceFill(ctx, color) {
 
 /**
  * @typedef {{angle:number, speed:number}} Axis
- * @typedef {{x:Axis, y:Axis, time:number, model:Model, labels:number[]}} CanvasMotion
+ * @typedef {{x:Axis, y:Axis, time:number, model:Model, labels:(number|string)[]}} CanvasMotion
  */
 
 /**
@@ -127,7 +127,7 @@ function spinAxis(rotation, duration, infinite, previous) {
 
 /**
  * @param {import('./index.mjs').default} dice
- * @param {number[]} values
+ * @param {(number|string)[]} values
  * @param {number} rotX
  * @param {number} rotY
  * @param {boolean} infinite

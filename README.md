@@ -78,6 +78,40 @@ npm run build:essentials
     dice.roll([4, 8, 6], true, true); // Rolls d4, d8, and d6 from 0 with infinite spin ⚙️🎲
     ```
 
+### RPG text dice
+
+Pass one plain-text label per outcome to `rollText()`. Each entry has the same
+chance, so the three Quiet entries below give Quiet a 50% chance.
+
+```js
+const encounters = ['Quiet', 'Quiet', 'Quiet', 'Tracks', 'Patrol', 'Ambush'];
+const encounter = dice.rollText(encounters);
+console.log(encounter.result, encounter.index); // Label and zero-based slot
+
+// Append a second die and spin until stopped.
+const coin = dice.rollText(['Heads', 'Tails'], true);
+coin.stop();
+console.log(coin.sequence[0]); // Winning label
+
+// Replace the current dice with a new text roll.
+dice.replaceDice(() => dice.rollText(encounters));
+```
+
+Labels must be non-empty strings. Short labels work best on small faces.
+The number of entries selects the Canvas model. CSS uses six visible labels.
+The selected slot always comes from the full list, regardless of the model
+or `allowZero`. Pass a zero-based third argument to replay a specific slot,
+for example `dice.rollText(encounters, false, 5)` for Ambush.
+
+The result is available immediately, including in headless mode. Read
+`sequence` after stopping for the final display order. Headless dice have
+no displayed faces. Custom renderers receive the labels as their fifth
+argument and use one-based numeric slots internally.
+
+In the playground choose **rollText · RPG labels** and separate labels with
+commas or line breaks. **Browse examples → RPG text** includes an oracle,
+a weighted encounter, damage types and a coin toss.
+
 ### Automatic renderer selection
 
 ```js
