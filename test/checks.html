@@ -1262,6 +1262,96 @@
           'auto',
         );
       }
+      scenario(
+        motion,
+        'Canvas restarts preserve the visible frame across batch sizes',
+        (ctx) => {
+          const { make, check, equal, win } = ctx;
+          const d = make();
+          const pixels = () => [...d.diceArea.querySelectorAll('canvas')].map((c) => c.toDataURL());
+          // Step the isolated frame's animation clock independently of browser throttling.
+          const request = win.requestAnimationFrame,
+            cancel = win.cancelAnimationFrame;
+          const pending = new Map();
+          let id = 0;
+          win.requestAnimationFrame = (fn) => {
+            pending.set(++id, fn);
+            return id;
+          };
+          win.cancelAnimationFrame = (key) => pending.delete(key);
+          const start = win.performance.now();
+          const advance = (ms) => {
+            const callbacks = [...pending.values()];
+            pending.clear();
+            for (const callback of callbacks) callback(start + ms);
+          };
+          try {
+            const first = d.roll('2d6', false, true);
+            const initial = pixels()[0];
+            advance(250);
+            const before = pixels();
+            check(before[0] !== initial, 'Original spin advanced');
+            const next = d.rollExpression('2d20 + d4');
+            equal(next.dice.length, 3, 'Added die');
+            equal(pending.size, 3, 'Only the three new dice have pending frames');
+            check(
+              pixels()
+                .slice(0, 2)
+                .every((url, i) => url === before[i]),
+              'Visible faces changed during replacement',
+            );
+            first[0].stop();
+            first[1].reRollDice();
+            check(pixels()[0] === before[0], 'Obsolete stop affected the new roll');
+            advance(266);
+            const later = pixels()[0];
+            check(later !== before[0], 'New roll advanced on its first frame');
+            const [single] = d.replaceDice(() => d.rollDices([10], true, true));
+            equal(pixels().length, 1, 'Removed unmatched dice');
+            check(pixels()[0] === later, 'Finite to infinite handoff');
+            advance(282);
+            check(pixels()[0] !== later, 'Infinite spin continued');
+            single.stop();
+            equal(pending.size, 0, 'No pending frames after stop');
+            front(ctx, d.diceArea.firstChild, single);
+          } finally {
+            d.clearDiceArea();
+            win.requestAnimationFrame = request;
+            win.cancelAnimationFrame = cancel;
+          }
+        },
+        'canvas',
+      );
+
+      scenario(
+        motion,
+        'Repeated Canvas interruptions and final automatic stop',
+        async (ctx) => {
+          const { make, check, equal } = ctx;
+          const d = make();
+          let die = d.roll('d8', false, true)[0];
+          const current = () => d.diceArea.querySelector('canvas').toDataURL();
+          for (const duration of [600, 1200, 350, 800, 90]) {
+            await frame();
+            await frame();
+            const last = current();
+            d.stopTime = duration;
+            const prior = die;
+            [die] = d.roll('d12');
+            prior.stop();
+            check(current() === last, 'Restart snapped to a new pose at ' + duration + 'ms');
+          }
+          await pause(140);
+          front(ctx, d.diceArea.firstChild, die);
+          const end = current();
+          await frame();
+          await frame();
+          check(end === current(), 'Last roll did not settle');
+          d.clearDiceArea();
+          equal(d.diceArea.childElementCount, 0, 'No remaining dice');
+        },
+        'canvas',
+      );
       for (const group of new Set(tests.map((t) => t.group)))
         $('group').add(new Option(group, group));
       function filter() {

@@ -120,6 +120,28 @@ face shows the result when the die stops. Use `updateDicesSkin()` after changing
 colors, gradients, borders or face images. Canvas approximates CSS borders and gradients.
 Use `clearDiceArea()` or `destroy()` to cancel active animations.
 
+### Restarting a Canvas roll
+
+Call `roll()` or `rollExpression()` again while the dice spin. Each replacement
+starts at the previous die's orientation and angular speed, matched by position
+in the list. This also works when Auto selects Canvas. New positions start
+normally. The latest roll controls the result and stop time.
+
+```js
+dice.roll('2d6', false, true);
+setTimeout(() => dice.rollExpression('2d20 + 3'), 600);
+```
+
+For methods that normally append dice, use a synchronous batch to replace them
+with the same transition.
+
+```js
+const rolls = dice.replaceDice(() => dice.rollDices([6, 12, 20]));
+```
+
+An explicit `stop()` still shows the result immediately. `clearDiceArea()` and
+`destroy()` discard all motion. CSS keeps its original restart behavior.
+
 ### Transparent faces and animated skins
 
 The area around a Canvas die is always transparent. To make the face itself

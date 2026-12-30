@@ -236,7 +236,8 @@ function launch(preview = false) {
   }
   if (method === 'rollExpression' && !/d\d/i.test(input))
     throw Error('Enter an expression such as 2d6 + 3.');
-  clear();
+  // roll() and rollExpression() replace their own dice. Keep the current
+  // frames available until the next batch is ready, including in Compare.
   const sides = [];
   // Capture the actual sizes after the library resolves random choices exactly once.
   const insert = d.insertDiceElement;
@@ -257,22 +258,28 @@ function launch(preview = false) {
         dice = d.roll(sizes, zero, infinite);
         break;
       case 'rollDices':
-        dice = d.rollDices(sizes, zero, infinite);
+        dice = d.replaceDice(() => d.rollDices(sizes, zero, infinite));
         break;
       case 'rollDice':
-        dice = [d.rollDice(undefined, zero, infinite)];
+        dice = d.replaceDice(() => [d.rollDice(undefined, zero, infinite)]);
         break;
       case 'rollNumber':
+        clear();
         values = [d.rollNumber()];
         sides.push(d.maxValue);
         break;
       case 'insertDiceElement':
-        dice = [{ ...d.insertDiceElement(fixed, d.maxValue, zero, infinite), result: fixed }];
+        dice = d.replaceDice(() => [
+          { ...d.insertDiceElement(fixed, d.maxValue, zero, infinite), result: fixed },
+        ]);
         break;
     }
   } finally {
     delete d.insertDiceElement;
   }
+  clearTimeout(timer);
+  $('target').length = 1;
+  active = [];
   values ??= dice.map((item) => item.result);
   total ??= values.reduce((a, b) => a + b, 0);
   last = {
@@ -289,7 +296,7 @@ function launch(preview = false) {
   };
   if (dice.length) {
     active = [{ name: d.renderer, dice }];
-    if (mode === 'both') active.push(mirror('canvas'));
+    if (mode === 'both') active.push(engines.canvas.replaceDice(() => mirror('canvas')));
     sides.forEach((max, i) => $('target').add(new Option('Die ' + (i + 1) + ' · d' + max, i)));
   }
   records.unshift(last);

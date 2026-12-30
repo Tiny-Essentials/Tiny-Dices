@@ -75,14 +75,64 @@ function faceFill(ctx, color) {
 }
 
 /**
+ * @typedef {{angle:number, speed:number}} Axis
+ * @typedef {{x:Axis, y:Axis, time:number, labels:number[]}} CanvasMotion
+ */
+
+/**
+ * Angles are in degrees and speeds in degrees/ms. Blend the incoming speed
+ * into the new spin, then brake to an exact whole turn on a finite roll.
+ * @param {number} rotation
+ * @param {number} duration
+ * @param {boolean} infinite
+ * @param {Axis} [previous]
+ */
+function spinAxis(rotation, duration, infinite, previous) {
+  const origin = previous?.angle ?? 0;
+  const initial = previous?.speed ?? 0;
+  const distance = rotation - origin;
+  // A short, fast roll can be followed by a much longer one. Limit the
+  // handoff distance so the new trajectory never needs to reverse.
+  const blend = Math.min(180, duration / 3, initial ? distance / initial : Infinity);
+  const cruise = infinite ? rotation / duration : (2 * distance - initial * blend) / duration;
+
+  /** @param {number} elapsed @returns {Axis} */
+  return (elapsed) => {
+    if (!previous) {
+      const t = elapsed / duration;
+      if (infinite) return { angle: (rotation * t) % 360, speed: cruise };
+      return {
+        angle: ((rotation * (1 - Math.cos(Math.PI * t))) / 2) % 360,
+        speed: (rotation * Math.PI * Math.sin(Math.PI * t)) / (2 * duration),
+      };
+    }
+    // Integrate two half-cosine velocity curves. Their areas sum to distance.
+    const braking = elapsed >= blend;
+    const length = braking ? duration - blend : blend;
+    const time = braking ? elapsed - blend : elapsed;
+    const base = braking ? origin + ((initial + cruise) * blend) / 2 : origin;
+    if (infinite && braking) return { angle: (base + time * cruise) % 360, speed: cruise };
+    const from = braking ? cruise : initial;
+    const to = braking ? 0 : cruise;
+    const phase = (Math.PI * time) / length;
+    const delta = (to - from) / 2;
+    return {
+      angle: (base + (from + delta) * time - (delta * length * Math.sin(phase)) / Math.PI) % 360,
+      speed: from + delta * (1 - Math.cos(phase)),
+    };
+  };
+}
+
+/**
  * @param {import('./index.mjs').default} dice
  * @param {number[]} values
  * @param {number} rotX
  * @param {number} rotY
  * @param {boolean} infinite
  * @param {HTMLDivElement} container
+ * @param {CanvasMotion} [previous]
  */
-export function createCanvasCube(dice, values, rotX, rotY, infinite, container) {
+export function createCanvasCube(dice, values, rotX, rotY, infinite, container, previous) {
   const canvas = document.createElement('canvas');
   canvas.className = 'dice-canvas';
   canvas.setAttribute('role', 'img');
@@ -107,9 +157,17 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite, container) 
 
   let frame = 0;
   let disposed = false;
-  let progress = 0;
+  let spinning = true;
   const duration = infinite ? 4000 : Math.max(1, dice.stopTime);
-  const start = performance.now();
+  const now = performance.now();
+  const start = previous ? Math.max(previous.time, now - 32) : now;
+  const spinX = spinAxis(rotX, duration, infinite, previous?.x);
+  const spinY = spinAxis(rotY, duration, infinite, previous?.y);
+  let time = start;
+  let axisX = spinX(0);
+  let axisY = spinY(0);
+  // Keep the visible numbers until each face rotates out of view.
+  const labels = previous?.labels ?? [];
   /** @type {HTMLImageElement | VideoFrame | null} */
   let image = null;
   /** @type {string|null} */
@@ -147,8 +205,8 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite, container) 
   function draw() {
     if (disposed || !values.length) return;
     ctx.clearRect(-size / 2, -size / 2, size, size);
-    const a = (progress * rotX * Math.PI) / 180;
-    const b = (progress * rotY * Math.PI) / 180;
+    const a = (axisX.angle * Math.PI) / 180;
+    const b = (axisY.angle * Math.PI) / 180;
     const cx = Math.cos(a),
       sx = Math.sin(a),
       cy = Math.cos(b),
@@ -174,7 +232,10 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite, container) 
     ctx.clip(body);
     let visible = 0;
     faces.forEach(([normal, u, v], i) => {
-      if (normal[2] <= 0.0001) return;
+      if (normal[2] <= 0.0001) {
+        delete labels[i];
+        return;
+      }
       ctx.save();
       // Orthographic projection of the face's two tangent vectors and center.
       ctx.transform(u[0], u[1], v[0], v[1], normal[0] * 50, normal[1] * 50);
@@ -200,7 +261,7 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite, container) 
         ctx.globalCompositeOperation = 'source-over';
       }
       ctx.fillStyle = text;
-      ctx.fillText(String(values[i]), 0, 1, 88);
+      ctx.fillText(String(labels[i] ?? values[i]), 0, 1, 88);
       ctx.restore();
     });
     if (border.borderStyle && border.borderStyle !== 'none' && border.borderStyle !== 'hidden') {
@@ -230,12 +291,26 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite, container) 
     draw();
   }
 
-  /** @param {number} time */
-  function animate(time) {
-    const t = Math.max(0, time - start) / duration;
-    progress = infinite ? t % 1 : (1 - Math.cos(Math.PI * Math.min(1, t))) / 2;
+  /** @param {number} timestamp */
+  function animate(timestamp) {
+    if (disposed || !spinning) return;
+    time = Math.max(timestamp, start);
+    const elapsed = time - start;
+    if (!infinite && elapsed >= duration) {
+      stop();
+    } else {
+      axisX = spinX(elapsed);
+      axisY = spinY(elapsed);
+      frame = requestAnimationFrame(animate);
+    }
     draw();
-    if (!disposed && (infinite || t < 1)) frame = requestAnimationFrame(animate);
+  }
+
+  function stop() {
+    spinning = false;
+    cancelAnimationFrame(frame);
+    labels.length = 0;
+    axisX = axisY = { angle: 0, speed: 0 };
   }
 
   updateSkin();
@@ -247,9 +322,10 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite, container) 
       canvas.setAttribute('aria-label', String(values[0]));
       draw();
     },
-    stop() {
-      cancelAnimationFrame(frame);
-      progress = 0;
+    stop,
+    motion() {
+      if (disposed || !spinning) return;
+      return { x: axisX, y: axisY, time, labels: values.map((value, i) => labels[i] ?? value) };
     },
     dispose() {
       disposed = true;

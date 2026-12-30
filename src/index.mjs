@@ -26,6 +26,7 @@ import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
 /**
  * @typedef {Object} DiceElement
  * @property {() => void} [updateSkin]
+ * @property {() => import('./canvas.mjs').CanvasMotion | undefined} [motion]
  * @property {() => void} [dispose]
  * @property {HTMLElement[]} faces - An array of six face elements.
  * @property {HTMLElement|null} container - The outer wrapper element.
@@ -84,6 +85,8 @@ class TinyDices {
    * @type {DiceElement[]}
    */
   #elements = [];
+  /** @type {DiceElement[]} */
+  #previous = [];
 
   #defaults;
   /** @type {'css'|'canvas'|undefined} */
@@ -755,8 +758,9 @@ class TinyDices {
     const { perDieData, modifiers } = this.parseExpression(input);
     const values = perDieData.map((max) => this.#rollNumber(max, canZero));
     const totals = TinySimpleDice.applyModifiers(values, modifiers);
-    this.clearDiceArea();
-    const dice = perDieData.map((max, i) => this.#renderRoll(values[i], max, canZero, rollInfinity));
+    const dice = this.replaceDice(() =>
+      perDieData.map((max, i) => this.#renderRoll(values[i], max, canZero, rollInfinity)),
+    );
     return { dice, ...totals };
   }
 
@@ -798,7 +802,35 @@ class TinyDices {
    * Resets internal cube counter to avoid z-index conflicts.
    */
   clearDiceArea() {
+    this.#previous = [];
     for (const element of this.#elements) element.dispose?.();
+    this.#resetArea();
+  }
+
+  /**
+   * Replace dice as one synchronous batch, carrying active Canvas spins by index.
+   * @template T
+   * @param {() => T} render Synchronously append dice with rollDice, rollDices or insertDiceElement.
+   * @returns {T}
+   */
+  replaceDice(render) {
+    if (!this.#elements.some(element => element.motion)) {
+      this.clearDiceArea();
+      return render();
+    }
+    const previous = this.#elements;
+    this.#resetArea();
+    this.#previous = previous;
+    try {
+      return render();
+    } finally {
+      this.#previous = [];
+      // Keep shared animated skins alive until the new dice have subscribed.
+      for (const element of previous) element.dispose?.();
+    }
+  }
+
+  #resetArea() {
     this.#cubeId = 0;
     if (typeof HTMLElement !== 'undefined' && this.diceArea instanceof HTMLElement)
       this.diceArea.innerHTML = '';
@@ -843,13 +875,15 @@ class TinyDices {
       const sequence = [];
       let view = null;
       if (this.resolvedRenderer === 'canvas') {
-        view = createCanvasCube(this, sequence, rotX, rotY, rollInfinity, container);
+        const motion = this.#previous[this.#elements.length]?.motion?.();
+        view = createCanvasCube(this, sequence, rotX, rotY, rollInfinity, container, motion);
         // A real context can still fail to allocate after the capability probe.
         if (!view) this.#automaticRenderer = 'css';
       }
       const wrapper = view?.canvas ?? document.createElement('div');
       diceElements.wrapper = wrapper;
       if (view) {
+        diceElements.motion = view.motion;
         diceElements.updateSkin = view.updateSkin;
         container.style.position = 'relative';
         container.style.display = 'flex';
@@ -1007,8 +1041,7 @@ class TinyDices {
    */
   roll(perDieInput = this.maxValue ? [this.maxValue] : [], canZero = this.allowZero, rollInfinity = false) {
     const perDieData = this.parseRollConfig(perDieInput);
-    this.clearDiceArea();
-    return this.rollDices(perDieData, canZero, rollInfinity);
+    return this.replaceDice(() => this.rollDices(perDieData, canZero, rollInfinity));
   }
 
   /**
