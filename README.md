@@ -78,6 +78,27 @@ npm run build:essentials
     dice.roll([4, 8, 6], true, true); // Rolls d4, d8, and d6 from 0 with infinite spin ⚙️🎲
     ```
 
+### Roll defaults
+
+```js
+const dice = new TinyDices({ maxValue: 20, allowZero: true });
+dice.rollNumber(); // 0–20
+dice.rollDice(6, false); // 1–6 for this roll only
+dice.maxValue = 8;
+dice.allowZero = false;
+dice.roll(); // One d8
+dice.rollExpression('2d6 + 1'); // Uses the expression sizes and the current zero policy
+
+const animated = new TinyDices(container, undefined, { maxValue: 6, allowZero: true });
+animated.roll();
+```
+
+The second constructor argument still accepts a custom cube renderer.
+`maxValue` must be a non-negative integer and `allowZero` must be a boolean.
+Defaults are 0 and false. With a zero maximum, `rollNumber()` returns 0 and
+`roll()` without input clears the area. Explicit sizes and zero flags override
+the defaults for that call only.
+
 ### Dice expressions
 
 ```js

@@ -41,3 +41,32 @@ try {
 } finally {
   Math.random = random;
 }
+
+const configured = new TinyDices({ maxValue: 20, allowZero: true });
+assert.throws(() => new TinyDices({ maxValue: -1 }), TypeError);
+assert.throws(() => new TinyDices({ allowZero: 1 }), TypeError);
+assert.throws(() => (configured.maxValue = 1.5), TypeError);
+assert.throws(() => (configured.allowZero = 'false'), TypeError);
+assert.equal(configured.maxValue, 20);
+assert.equal(configured.allowZero, true);
+assert.deepEqual(roller.roll(), []);
+assert.equal(roller.rollNumber(), 0);
+try {
+  Math.random = () => 0;
+  assert.equal(configured.rollNumber(), 0);
+  assert.equal(configured.rollDice(6, false).result, 1);
+  assert.equal(configured.rollExpression('2d6').final, 0);
+  assert.equal(configured.rollExpression('2d6', false).final, 2);
+  assert.equal(configured.roll('d6')[0].result, 0);
+  configured.allowZero = false;
+  assert.equal(configured.rollDices()[0].result, 1);
+  Math.random = () => 1 - Number.EPSILON;
+  assert.equal(configured.rollNumber(), 20);
+  configured.maxValue = 8;
+  assert.equal(configured.rollDice().result, 8);
+  assert.equal(configured.roll()[0].result, 8);
+  assert.equal(configured.roll('d12')[0].result, 12);
+  assert.equal(new TinyDices(null, undefined, { maxValue: 4 }).rollNumber(), 4);
+} finally {
+  Math.random = random;
+}

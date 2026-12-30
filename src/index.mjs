@@ -3,6 +3,12 @@ import TinySimpleDice from './tiny-modules/libs/TinySimpleDice.mjs';
 import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
 
 /**
+ * @typedef {Object} DiceOptions
+ * @property {number} [maxValue=0] Default inclusive maximum.
+ * @property {boolean} [allowZero=false] Allow zero on rolls.
+ */
+
+/**
  * @typedef {Object} PreDiceResult
  * @property {number[]} sequence The sequence of values shown on each face.
  * @property {() => number[]} reRollDice Function that re-rolls the dice and returns the new sequence.
@@ -75,6 +81,7 @@ class TinyDices {
    */
   #elements = [];
 
+  #defaults;
   #cubeId = 0; // used for incremental z-index to avoid overlapping issues
   #destroyed = false;
   #stopTime = 2000;
@@ -109,7 +116,7 @@ class TinyDices {
   /**
    * Creates a new TinyDices instance attached to a specified HTML element.
    *
-   * @param {HTMLElement} diceBase - The HTML container element where the dice will be rendered.
+   * @param {HTMLElement|DiceOptions|null} [diceBase] - Container or options for headless use.
    * @param {(result: number, max: number, canZero?: boolean, rollInfinity?: boolean) => CubeResult} [createCubeScript=null]
    *        - Optional function to override the internal cube creation logic.
    *          If provided, it will be used instead of the built-in method.
@@ -124,6 +131,8 @@ class TinyDices {
    *            - {HTMLElement} cube - The DOM element representing the dice cube.
    *            - {number[]} sequence - An array containing all the face values of the die.
    *
+   *
+   * @param {DiceOptions} [options] - Defaults when using a container or custom renderer.
    *
    * When implementing a custom dice creation logic, you can use the following internal methods:
    *
@@ -145,10 +154,17 @@ class TinyDices {
    *
    *
    */
-  constructor(diceBase, createCubeScript) {
+  constructor(diceBase, createCubeScript, options = {}) {
+    const hasContainer = typeof HTMLElement !== 'undefined' && diceBase instanceof HTMLElement;
+    if (!hasContainer && diceBase && typeof diceBase === 'object') {
+      options = /** @type {DiceOptions} */ (diceBase);
+    }
+    const { maxValue = 0, allowZero = false } = options;
+    this.#defaults = new TinySimpleDice({ maxValue, allowZero });
+
     if (typeof createCubeScript === 'function') this.#createCube = createCubeScript;
     else this.#insertCreateCube();
-    if (typeof HTMLElement !== 'undefined' && diceBase instanceof HTMLElement) {
+    if (hasContainer) {
       this.#diceBase = diceBase;
       this.#diceBase.classList.add('tiny-dices-body');
 
@@ -358,6 +374,24 @@ class TinyDices {
 
     // Validate color (either direct or linear-gradient)
     return !!TinyColorValidator.isColor(color) || this.#isValidLinearGradient(color);
+  }
+
+  /** Default maximum for rolls without an explicit die size. */
+  get maxValue() {
+    return this.#defaults.maxValue;
+  }
+
+  set maxValue(value) {
+    this.#defaults.maxValue = value;
+  }
+
+  /** Default zero policy for subsequent rolls. */
+  get allowZero() {
+    return this.#defaults.allowZero;
+  }
+
+  set allowZero(value) {
+    this.#defaults.allowZero = value;
   }
 
   /**
@@ -615,17 +649,18 @@ class TinyDices {
    * Generates a random integer between 1 and max (inclusive).
    * If `canZero` is true, the range becomes 0 to max (inclusive).
    *
-   * @param {number} max - The maximum integer value for the roll (inclusive).
-   * @param {boolean} [canZero=false] - Whether the result can include 0.
+   * @param {number} [max=this.maxValue] - The maximum integer value for the roll (inclusive).
+   * @param {boolean} [canZero=this.allowZero] - Whether the result can include 0.
    * @returns {number} A random integer between 1 and max, or 0 and max if `canZero` is true. Returns 0 if max <= 0.
    */
-  #rollNumber(max = 0, canZero = false) {
+  #rollNumber(max = this.maxValue, canZero = this.allowZero) {
     // Throw an error if the value is not a valid number
     if (typeof max !== 'number' || Number.isNaN(max)) {
       throw new Error(`Invalid die max value: ${max}. All values must be positive numbers.`);
     }
 
     if (max <= 0) return 0;
+    if (max === this.maxValue && canZero === this.allowZero) return this.#defaults.roll();
     return new TinySimpleDice({ maxValue: max, allowZero: canZero }).roll();
   }
 
@@ -635,15 +670,15 @@ class TinyDices {
    * This is a public wrapper for the internal method `#rollNumber`, which handles
    * dice-style number generation, optionally allowing zero as a result.
    *
-   * @param {number} [max=0] - The maximum value (inclusive upper bound if `canZero` is true).
-   * @param {boolean} [canZero=false] - If true, the roll can return 0 (or a range starting from 0).
+   * @param {number} [max=this.maxValue] - The maximum value (inclusive upper bound if `canZero` is true).
+   * @param {boolean} [canZero=this.allowZero] - If true, the roll can return 0 (or a range starting from 0).
    * @returns {number} A pseudo-random integer within the expected range.
    *
    * - If `canZero` is false: returns a number from 1 to `max`.
    * - If `canZero` is true: returns a number from 0 to `max`.
    * - If `max <= 0`: always returns 0.
    */
-  rollNumber(max = 0, canZero = false) {
+  rollNumber(max = this.maxValue, canZero = this.allowZero) {
     return this.#rollNumber(max, canZero);
   }
 
@@ -684,10 +719,10 @@ class TinyDices {
   /**
    * Evaluate modifiers with the same values shown on the cubes.
    * @param {string} input Dice expression, e.g. "2d6 + 3, d8".
-   * @param {boolean} [canZero=false]
+   * @param {boolean} [canZero=this.allowZero]
    * @param {boolean} [rollInfinity=false]
    */
-  rollExpression(input, canZero = false, rollInfinity = false) {
+  rollExpression(input, canZero = this.allowZero, rollInfinity = false) {
     const { perDieData, modifiers } = this.parseExpression(input);
     const values = perDieData.map((max) => this.#rollNumber(max, canZero));
     const totals = TinySimpleDice.applyModifiers(values, modifiers);
@@ -700,8 +735,8 @@ class TinyDices {
    * Inserts a single 3D die into the DOM with animation.
    *
    * @param {number} result - The value displayed on the front face of the die.
-   * @param {number} max - The maximum value for the die (used to generate other random faces).
-   * @param {boolean} [canZero=false] - Whether 0 is a valid face value.
+   * @param {number} [max=this.maxValue] - The maximum value for the die (used to generate other random faces).
+   * @param {boolean} [canZero=this.allowZero] - Whether 0 is a valid face value.
    * @param {boolean} [rollInfinity=false] - Whether the die should spin indefinitely.
    *
    * @throws {Error} If `this.diceArea` is not a valid HTMLElement.
@@ -709,7 +744,7 @@ class TinyDices {
    * @throws {Error} If cube creation fails or returns an invalid sequence.
    * @returns {PreDiceResult} - An object with the array representing the values on all six faces of the cube.
    */
-  insertDiceElement(result, max, canZero, rollInfinity) {
+  insertDiceElement(result, max = this.maxValue, canZero = this.allowZero, rollInfinity) {
     if (typeof HTMLElement === 'undefined' || !(this.diceArea instanceof HTMLElement))
       throw new Error('insertDiceElement: this.diceArea is not a valid HTMLElement.');
 
@@ -758,12 +793,12 @@ class TinyDices {
     /**
      * @param {number} result
      * @param {number} max
-     * @param {boolean} [canZero=false]
+     * @param {boolean} [canZero=this.allowZero]
      * @param {boolean} [rollInfinity=false]
      *
      * @returns {CubeResult}
      */
-    this.#createCube = (result, max, canZero = false, rollInfinity = false) => {
+    this.#createCube = (result, max, canZero = this.allowZero, rollInfinity = false) => {
       // Container
       /** @type {DiceElement} */
       const diceElements = { faces: [], container: null, wrapper: null };
@@ -880,12 +915,12 @@ class TinyDices {
   /**
    * Inserts a single die cube into the DOM using the specified configuration.
    *
-   * @param {number} max - Default maximum value for dice (if no individual values are given).
-   * @param {boolean} [canZero=false] - Whether 0 is a valid result.
+   * @param {number} [max=this.maxValue] - Default maximum value for dice (if no individual values are given).
+   * @param {boolean} [canZero=this.allowZero] - Whether 0 is a valid result.
    * @param {boolean} [rollInfinity=false] - Whether all dice should spin infinitely.
    * @returns {DiceResult} - Array with results and face sequences for each die.
    */
-  rollDice(max, canZero = false, rollInfinity = undefined) {
+  rollDice(max = this.maxValue, canZero = this.allowZero, rollInfinity = undefined) {
     return this.#renderRoll(this.#rollNumber(max, canZero), max, canZero, rollInfinity);
   }
 
@@ -917,12 +952,12 @@ class TinyDices {
   /**
    * Inserts multiple dice cubes into the DOM using the specified configuration.
    *
-   * @param {number[]} perDieData - Array of individual max values per die.
-   * @param {boolean} [canZero=false] - Whether 0 is a valid result on any die.
+   * @param {number[]} [perDieData] - Array of individual max values per die.
+   * @param {boolean} [canZero=this.allowZero] - Whether 0 is a valid result on any die.
    * @param {boolean} [rollInfinity=false] - Whether all dice should spin infinitely.
    * @returns {Array<DiceResult>} - Array with results and face sequences for each die.
    */
-  rollDices(perDieData, canZero = false, rollInfinity = false) {
+  rollDices(perDieData = [this.maxValue], canZero = this.allowZero, rollInfinity = false) {
     const cubes = [];
     for (const max of perDieData) cubes.push(this.rollDice(max, canZero, rollInfinity));
     return cubes;
@@ -931,12 +966,12 @@ class TinyDices {
   /**
    * Rolls the dice by clearing existing cubes and inserting new ones.
    *
-   * @param {string|Array<number>} perDieInput - Dice notation, comma-separated sizes or an array of sizes. Use rollExpression for totals.
-   * @param {boolean} [canZero=false] - Whether 0 is a valid result.
+   * @param {string|Array<number>} [perDieInput] - Dice notation, comma-separated sizes or an array of sizes. Use rollExpression for totals.
+   * @param {boolean} [canZero=this.allowZero] - Whether 0 is a valid result.
    * @param {boolean} [rollInfinity=false] - Whether dice spin infinitely.
    * @returns {Array<DiceResult>} - Array with results and face sequences for each die.
    */
-  roll(perDieInput, canZero = false, rollInfinity = false) {
+  roll(perDieInput = this.maxValue ? [this.maxValue] : [], canZero = this.allowZero, rollInfinity = false) {
     const perDieData = this.parseRollConfig(perDieInput);
     this.clearDiceArea();
     return this.rollDices(perDieData, canZero, rollInfinity);
