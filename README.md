@@ -139,17 +139,13 @@ API and package contents.
 
 For agents, start with the [repository index](llms.txt) or the [contributor guide](AGENTS.md).
 
-### Credits
+## Credits
 
 This project was created by **Yasmin Seidel (JasminDreasond)** with some **extra help** from **ChatGPT**. Tiny thanks to everyone contributing to the open-source community!
 
----
-
-### License
+## License
 
 This project is licensed under the GPL-3.0 License – feel free to use and customize it for your own projects!
-
----
 
 ## Back to Tiny Essentials
 
