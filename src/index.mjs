@@ -1,11 +1,15 @@
-import { canUseCanvas, createCanvasCube } from './canvas.mjs';
+import { models } from './dieModels.mjs';
+/** @typedef {import('./dieModels.mjs').CanvasModel} CanvasModel */
+import { canUseCanvas, createCanvasDie } from './canvas.mjs';
 import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
 import TinySimpleDice from './tiny-modules/libs/TinySimpleDice.mjs';
 import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
 
 /**
  * @typedef {Object} DiceOptions
- * @property {'css'|'canvas'|'auto'} [renderer='auto'] Built-in cube renderer.
+ * @property {'css'|'canvas'|'auto'} [renderer='auto'] Built-in renderer.
+ * @property {boolean} [canvasPolyhedra=true] Select from the allowed Canvas models.
+ * @property {readonly CanvasModel[]} [canvasModels] Allowed polyhedra, defaulting to all.
  * @property {number} [maxValue=0] Default inclusive maximum.
  * @property {boolean} [allowZero=false] Allow zero on rolls.
  */
@@ -29,7 +33,7 @@ import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
  * @property {() => void} [updateSkin]
  * @property {() => import('./canvas.mjs').CanvasMotion | undefined} [motion]
  * @property {() => void} [dispose]
- * @property {HTMLElement[]} faces - An array of six face elements.
+ * @property {HTMLElement[]} faces - Six CSS faces or an empty array for Canvas.
  * @property {HTMLElement|null} container - The outer wrapper element.
  * @property {HTMLElement|null} wrapper - The rotating inner cube element.
  */
@@ -94,6 +98,32 @@ class TinyDices {
   #automaticRenderer;
   /** @type {'css'|'canvas'|'auto'} */
   #renderer = 'auto';
+
+  canvasPolyhedra = true;
+  /** @type {readonly CanvasModel[]} */
+  #canvasModels = models;
+
+  get canvasModels() {
+    return this.#canvasModels;
+  }
+
+  /** @param {readonly CanvasModel[] | undefined} value */
+  set canvasModels(value) {
+    if (value === undefined) {
+      this.#canvasModels = models;
+      return;
+    }
+    if (!Array.isArray(value) || value.some((n) => !models.includes(n)))
+      throw new TypeError('Expected an array of Canvas models (6, 8, 10, 12, 20).');
+    this.#canvasModels = Object.freeze(models.filter((n) => value.includes(n)));
+  }
+
+  /** @param {number} max @returns {CanvasModel} */
+  #canvasModel(max) {
+    if (!this.canvasPolyhedra) return 6;
+    const allowed = this.#canvasModels;
+    return allowed.find((n) => n >= max) ?? allowed[allowed.length - 1] ?? 6;
+  }
 
   /** Built-in renderer for newly created dice. */
   get renderer() {
@@ -191,6 +221,8 @@ class TinyDices {
       options = /** @type {DiceOptions} */ (diceBase);
     }
     const { maxValue = 0, allowZero = false } = options;
+    this.canvasPolyhedra = options.canvasPolyhedra ?? true;
+    this.canvasModels = options.canvasModels;
     this.renderer = options.renderer ?? this.#renderer;
     this.#defaults = new TinySimpleDice({ maxValue, allowZero });
 
@@ -272,7 +304,7 @@ class TinyDices {
    *
    * @param {DiceElement} item
    *        - The dice element object to add. It must contain:
-   *          - `faces`: an array of six face elements,
+   *          - `faces`: six CSS faces or an empty array for Canvas,
    *          - `container`: the outer wrapper element,
    *          - `wrapper`: the rotating inner cube element.
    *
@@ -776,7 +808,7 @@ class TinyDices {
    * @throws {Error} If `this.diceArea` is not a valid HTMLElement.
    * @throws {Error} If `this.#createCube` is not a function.
    * @throws {Error} If cube creation fails or returns an invalid sequence.
-   * @returns {PreDiceResult} - An object with the array representing the values on all six faces of the cube.
+   * @returns {PreDiceResult} - An object with the array representing the values on every face of the selected model.
    */
   insertDiceElement(result, max = this.maxValue, canZero = this.allowZero, rollInfinity) {
     if (typeof HTMLElement === 'undefined' || !(this.diceArea instanceof HTMLElement))
@@ -875,16 +907,20 @@ class TinyDices {
       const previous = this.#previous[this.#elements.length];
       const prior = previous?.roll;
       // Keep returned arrays independent, including when the next result repeats.
-      const sequence = prior?.max === max ? prior.sequence.slice() : [];
-      const reuseFaces = sequence.length === 6;
+      /** @type {number[]} */
+      const sequence = [];
+      const model = this.resolvedRenderer === 'canvas' ? this.#canvasModel(max) : 6;
       diceElements.roll = { max, sequence };
       let view = null;
       if (this.resolvedRenderer === 'canvas') {
         const motion = previous?.motion?.();
-        view = createCanvasCube(this, sequence, rotX, rotY, rollInfinity, container, motion);
+        view = createCanvasDie(this, sequence, rotX, rotY, rollInfinity, container, model, motion);
         // A real context can still fail to allocate after the capability probe.
         if (!view) this.#automaticRenderer = 'css';
       }
+      const faceCount = view ? model : 6;
+      const reuseFaces = prior?.max === max && prior.sequence.length === faceCount;
+      if (reuseFaces) sequence.push(...prior.sequence);
       const wrapper = view?.canvas ?? document.createElement('div');
       diceElements.wrapper = wrapper;
       if (view) {
@@ -929,29 +965,13 @@ class TinyDices {
           sequence.push(result);
           countSeq.add(result);
         }
-        while (sequence.length < 6) {
-          let roll;
-          // Normal max
-          if (max > min) {
-            let extraValue = min;
-            let usingExtra = false;
-            do {
-              roll = !usingExtra ? this.#rollNumber(max, canZero) : extraValue;
-              if (usingExtra || sequence.length >= max) {
-                if (extraValue >= max) {
-                  extraValue = min;
-                  countSeq.clear();
-                }
-                extraValue++;
-                usingExtra = true;
-              }
-            } while (countSeq.has(roll));
+        while (sequence.length < faceCount) {
+          // Exhaust the range before repeating labels on a larger solid.
+          if (countSeq.size >= max - min) countSeq.clear();
+          let roll = max > min ? this.#rollNumber(max, canZero) : 0;
+          for (let tries = 0; countSeq.has(roll); tries++) {
+            roll = tries < 8 ? this.#rollNumber(max, canZero) : roll >= max ? min + 1 : roll + 1;
           }
-          // 0 or negative max
-          else roll = max;
-
-          // Insert sequence
-          if (roll < 1) roll = 0;
           sequence.push(roll);
           countSeq.add(roll);
         }
@@ -977,7 +997,7 @@ class TinyDices {
         const refresh = reuseFaces && !revealed;
         revealed = true;
         if (refresh) {
-          // Update all six markings together, once, at peak speed.
+          // Update all markings together, once, at peak speed.
           randomizeFaces(true);
         } else if (sequence[0] !== result) {
           const index = sequence.indexOf(result);

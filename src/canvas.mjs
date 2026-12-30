@@ -1,3 +1,5 @@
+import { geometry, rotate } from './dieModels.mjs';
+/** @typedef {import('./dieModels.mjs').CanvasModel} Model */
 import { outline } from './dieSurface.mjs';
 import { watchFaceImage } from './faceImage.mjs';
 
@@ -76,7 +78,7 @@ function faceFill(ctx, color) {
 
 /**
  * @typedef {{angle:number, speed:number}} Axis
- * @typedef {{x:Axis, y:Axis, time:number, labels:number[]}} CanvasMotion
+ * @typedef {{x:Axis, y:Axis, time:number, model:Model, labels:number[]}} CanvasMotion
  */
 
 /**
@@ -130,10 +132,12 @@ function spinAxis(rotation, duration, infinite, previous) {
  * @param {number} rotY
  * @param {boolean} infinite
  * @param {HTMLDivElement} container
+ * @param {Model} model
  * @param {CanvasMotion} [previous]
  */
-export function createCanvasCube(dice, values, rotX, rotY, infinite, container, previous) {
+export function createCanvasDie(dice, values, rotX, rotY, infinite, container, model, previous) {
   const canvas = document.createElement('canvas');
+  canvas.dataset.model = String(model);
   canvas.className = 'dice-canvas';
   canvas.setAttribute('role', 'img');
   // Allow room for the full diagonal of a rotating 100px cube.
@@ -183,6 +187,12 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite, container, 
   let axisY = spinY(0);
   // Keep the visible numbers until each face rotates out of view.
   const labels = previous?.labels ?? [];
+  let activeModel = previous?.model ?? model;
+  const layerCount = Math.max(activeModel, model) / 2;
+  function switchModel() {
+    activeModel = model;
+    labels.length = 0;
+  }
   /** @type {HTMLImageElement | VideoFrame | null} */
   let image = null;
   /** @type {string|null} */
@@ -200,7 +210,7 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite, container, 
   function paint(next) {
     image = next;
     if (!next && source) {
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < layerCount; i++) {
         const layer = new Image();
         layer.alt = '';
         layer.style.cssText =
@@ -226,7 +236,7 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite, container, 
       sx = Math.sin(a),
       cy = Math.cos(b),
       sy = Math.sin(b);
-    // Rotate the cube's local axes around Y then X. Positive Z faces the viewer.
+    // Rotate the die's local axes around Y then X. Positive Z faces the viewer.
     const x = [cy, sx * sy, -cx * sy];
     const y = [0, cx, sx];
     const z = [sy, -sx * cy, cx * cy];
@@ -242,27 +252,51 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite, container, 
       [y, x, back],
     ];
     // Round the outside of the whole solid, not each face independently.
-    const body = outline([x, y, z]);
+    const axes = [x, y, z];
+    const mesh = activeModel === 6 ? null : geometry(activeModel);
+    const body = mesh ? null : outline(axes);
+    const bordered =
+      border.borderStyle && border.borderStyle !== 'none' && border.borderStyle !== 'hidden';
     ctx.save();
-    ctx.clip(body);
+    if (body) ctx.clip(body);
+    if (bordered) {
+      ctx.strokeStyle = border.borderColor;
+      if (border.borderStyle === 'dashed') ctx.setLineDash([8, 5]);
+      if (border.borderStyle === 'dotted') ctx.setLineDash([2, 4]);
+    }
     let visible = 0;
-    faces.forEach(([normal, u, v], i) => {
+    for (let i = 0; i < activeModel; i++) {
+      const face = mesh?.[i];
+      const normal = face ? rotate(face.normal, axes) : faces[i][0];
       if (normal[2] <= 0.0001) {
-        delete labels[i];
-        return;
+        if (activeModel === model) delete labels[i];
+        continue;
       }
+      const u = face ? rotate(face.u, axes) : faces[i][1];
+      const v = face ? rotate(face.v, axes) : faces[i][2];
+      const center = face ? rotate(face.center, axes) : normal.map((n) => n * 50);
+      const k = (face?.size ?? 100) / 100;
+      /** @type {[number,number,number,number,number,number]} */
+      const matrix = [u[0] * k, u[1] * k, v[0] * k, v[1] * k, center[0], center[1]];
       ctx.save();
-      // Orthographic projection of the face's two tangent vectors and center.
-      ctx.transform(u[0], u[1], v[0], v[1], normal[0] * 50, normal[1] * 50);
+      ctx.transform(...matrix);
       ctx.beginPath();
-      ctx.rect(-50, -50, 100, 100);
+      if (face) {
+        for (const [x, y] of face.polygon) ctx.lineTo(x / k, y / k);
+        ctx.closePath();
+      } else ctx.rect(-50, -50, 100, 100);
       ctx.clip();
       const shade = (1 - normal[2]) * 0.14;
       if (layers.length) {
         const style = layers[visible++].style;
         style.display = 'block';
-        style.transform =
-          'matrix(' + [u[0], u[1], v[0], v[1], normal[0] * 50, normal[1] * 50].join(',') + ')';
+        style.transform = 'matrix(' + matrix.join(',') + ')';
+        style.borderRadius = face ? '0' : '10px';
+        style.clipPath = face
+          ? 'polygon(' +
+            face.polygon.map(([x, y]) => 50 + x / k + '% ' + (50 + y / k) + '%').join(',') +
+            ')'
+          : 'none';
         style.background = background;
         style.filter = 'brightness(' + (1 - shade) + ')';
       } else {
@@ -275,15 +309,21 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite, container, 
         ctx.fill();
         ctx.globalCompositeOperation = 'source-over';
       }
+      if (face) {
+        if (bordered) {
+          ctx.lineWidth = parseFloat(border.borderWidth) / k;
+          ctx.stroke();
+        }
+        ctx.font = 'bold 30px "Segoe UI", sans-serif';
+        ctx.globalAlpha = 0.4 + 0.6 * normal[2] ** 4;
+      }
       ctx.fillStyle = text;
-      ctx.fillText(String(labels[i] ?? values[i]), 0, 1, 88);
+      const width = activeModel === 6 ? 88 : activeModel === 12 ? 62 : activeModel === 10 ? 34 : 42;
+      ctx.fillText(String(labels[i] ?? values[i]), 0, activeModel === 10 ? 5 : 1, width);
       ctx.restore();
-    });
-    if (border.borderStyle && border.borderStyle !== 'none' && border.borderStyle !== 'hidden') {
-      ctx.strokeStyle = border.borderColor;
+    }
+    if (body && bordered) {
       ctx.lineWidth = 2 * parseFloat(border.borderWidth);
-      if (border.borderStyle === 'dashed') ctx.setLineDash([8, 5]);
-      if (border.borderStyle === 'dotted') ctx.setLineDash([2, 4]);
       ctx.stroke(body);
     }
     ctx.restore();
@@ -311,6 +351,8 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite, container, 
     if (disposed || !spinning) return;
     time = Math.max(timestamp, start);
     const elapsed = time - start;
+    // Preserve the outgoing shape during the first frames of a restart.
+    if (activeModel !== model && elapsed >= Math.min(100, duration / 3)) switchModel();
     if (!infinite && elapsed >= duration) {
       stop();
     } else {
@@ -324,7 +366,7 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite, container, 
   function stop() {
     spinning = false;
     cancelAnimationFrame(frame);
-    labels.length = 0;
+    switchModel();
     axisX = axisY = { angle: 0, speed: 0 };
   }
 
@@ -336,7 +378,7 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite, container, 
     updateSkin,
     render(revealed = false) {
       // The peak replaces even the labels carried over from an interrupted spin.
-      if (revealed) labels.length = 0;
+      if (revealed) switchModel();
       canvas.setAttribute('aria-label', String(values[0]));
       draw();
     },
@@ -346,7 +388,14 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite, container, 
     },
     motion() {
       if (disposed || !spinning) return;
-      return { x: axisX, y: axisY, time, labels: values.map((value, i) => labels[i] ?? value) };
+      return {
+        x: axisX,
+        y: axisY,
+        time,
+        model: activeModel,
+        labels:
+          activeModel !== model ? labels.slice() : values.map((value, i) => labels[i] ?? value),
+      };
     },
     dispose() {
       disposed = true;

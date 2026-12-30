@@ -231,6 +231,11 @@ output,
 .entry {
   font-family: ui-monospace, monospace;
 }
+.model-options {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px 24px;
+}
 .presets {
   gap: 6px;
   margin-top: -6px;

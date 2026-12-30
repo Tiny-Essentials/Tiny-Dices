@@ -54,6 +54,10 @@ const primary = () => engines[mode === 'both' ? 'css' : mode];
 const names = () => (mode === 'both' ? ['css', 'canvas'] : [mode]);
 function configure() {
   for (const d of Object.values(engines)) {
+    d.canvasPolyhedra = $('polyhedra').checked;
+    d.canvasModels = Array.from(document.querySelectorAll('input[name=model]:checked'), (el) =>
+      Number(el.value),
+    );
     d.maxValue = $('max').valueAsNumber;
     d.allowZero = $('zero').checked;
     d.stopTime = $('duration').valueAsNumber;
@@ -581,7 +585,7 @@ const examples = [
     'Lists',
     'Classic dice set',
     '4,6,8,10,12,20,100',
-    'Roll one die of each size with the list parser.',
+    'Compare all Canvas shapes and the d100 on a D20 with default settings.',
     { method: 'roll' },
   ],
   [

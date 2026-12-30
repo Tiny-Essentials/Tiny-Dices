@@ -576,6 +576,11 @@
         const canvas = container.querySelector('canvas');
         if (canvas) {
           equal(canvas.getAttribute('aria-label'), String(die.result), 'Accessible value');
+          if (Number(canvas.dataset.model) > 6) {
+            equal(Number(canvas.dataset.model), die.sequence.length, 'One label per face');
+            equal(alpha(canvas, 65, 65), 0, 'Transparent outside the solid');
+            return;
+          }
           for (const dir of [-1, 1]) {
             check(alpha(canvas, 47 * dir, 0) > 0 && alpha(canvas, 0, 47 * dir) > 0, '100 px face');
             equal(
@@ -609,9 +614,16 @@
                 const d = make();
                 const die = d.rollDice(max, zero, true);
                 const verify = () => {
-                  equal(die.sequence.length, 6, 'Six faces');
+                  const count =
+                    mode === 'css' ? 6 : ([6, 8, 10, 12, 20].find((n) => n >= max) ?? 20);
+                  equal(die.sequence.length, count, 'Model face count');
                   die.sequence.forEach((v) => range(v, max, zero));
-                  if (max >= 6) equal(new Set(die.sequence).size, 6, 'Unique values');
+                  if (max >= 6)
+                    equal(
+                      new Set(die.sequence).size,
+                      Math.min(count, max + Number(zero)),
+                      'Unique values',
+                    );
                 };
                 verify();
                 die.reRollDice();
@@ -1196,9 +1208,72 @@
       }
       scenario(
         visuals,
+        'Canvas model thresholds, filters and full result range',
+        ({ make, equal, check, rejects }) => {
+          const d = make('canvas');
+          const verify = (max, count) => {
+            d.clearDiceArea();
+            const die = d.insertDiceElement(max, max, false, true);
+            die.stop();
+            const canvas = d.diceArea.querySelector('canvas');
+            equal(Number(canvas.dataset.model), count, 'Shape for d' + max);
+            equal(die.sequence.length, count, 'Face labels');
+            equal(die.sequence[0], max, 'Unrestricted result');
+            check(alpha(canvas, 0, 0) > 0, 'Solid front');
+          };
+          for (const [n, count] of [
+            [6, 6],
+            [7, 8],
+            [8, 8],
+            [9, 10],
+            [10, 10],
+            [11, 12],
+            [12, 12],
+            [13, 20],
+            [20, 20],
+            [100, 20],
+          ])
+            verify(n, count);
+          d.canvasModels = [12, 8, 12];
+          verify(9, 12);
+          verify(100, 12);
+          verify(6, 8);
+          verify(4, 8);
+          d.canvasModels = [6];
+          verify(100, 6);
+          d.canvasModels = [20];
+          verify(6, 20);
+          d.canvasPolyhedra = false;
+          verify(6, 6);
+          d.canvasPolyhedra = true;
+          d.canvasModels = [];
+          verify(20, 6);
+          d.canvasModels = undefined;
+          verify(20, 20);
+          const [again] = d.roll('d20', false, true);
+          equal(again.sequence[0], 20, 'Previous polyhedron kept until reveal');
+          again.stop();
+          rejects(() => {
+            d.canvasModels = [9];
+          });
+          equal(
+            make('canvas', { canvasModels: [10] }).rollDice(20).sequence.length,
+            10,
+            'Constructor filter',
+          );
+          equal(
+            make('css', { canvasModels: [10] }).rollDice(20).sequence.length,
+            6,
+            'CSS stays cubic',
+          );
+        },
+        'canvas',
+      );
+      scenario(
+        visuals,
         'Canvas d6 uses the same numeric labels as a d20',
         ({ make, equal, check }) => {
-          const d = make();
+          const d = make('canvas', { canvasPolyhedra: false });
           d.bgSkin = 'transparent';
           d.borderSkin = '1px solid transparent';
           function render(n, max) {
@@ -1224,7 +1299,7 @@
         visuals,
         'Rounded silhouette and flat front color',
         ({ make, check, equal }) => {
-          const d = make();
+          const d = make('canvas', { canvasPolyhedra: false });
           d.bgSkin = '#858585';
           d.borderSkin = '1px solid transparent';
           d.textSkin = 'transparent';

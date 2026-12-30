@@ -25,7 +25,7 @@ This project was initially a custom dice application from Pony Driland repositor
 - **Roll any number of dice** – from a single die to a whole set of them! 🎲
 - **Customizable max values** – set different max values for each die. 🌈
 - **Spinning animation** – your dice can spin infinitely or stop after a cool animation. 🔄
-- **Dynamic cube generation** – each die is a rotating, animated cube with unique faces. 🎭
+- **3D dice** – roll cubes or let Canvas choose a polyhedron for each die. 🎭
 - **Zero-inclusive rolls** – make 0 a valid result if you need it! (Optional) 🥳
 
 ### Build 📦
@@ -113,7 +113,33 @@ setTimeout(() => die.stop(), 1500);
 Set `dice.renderer = 'css'` or `dice.renderer = 'canvas'` before the next roll.
 Existing dice keep their renderer. A custom cube creation function takes precedence.
 
-The Canvas 2D renderer projects a rounded cube with the same numeric labels as CSS.
+### Canvas models
+
+By default, Canvas uses a rounded cube through d6. Rolls of d7–d8 use
+D8, d9–d10 use D10, d11–d12 use D12, and d13 and above use D20. For example,
+a d100 shows 20 labels and can still roll any value from 1 to 100.
+
+```js
+const dice = new TinyDices(container, undefined, {
+  renderer: 'canvas',
+  canvasPolyhedra: true,
+  canvasModels: [8, 12, 20],
+});
+dice.roll('d6,d8,d10,d100'); // D8, D8, D12, D20
+```
+
+Omit `6` from `canvasModels` to exclude the cube, even for d6 and smaller dice.
+Canvas picks the smallest allowed model that fits, or the
+largest allowed model when none fits. Omit `canvasModels` or set it to
+`undefined` to allow all five models. Set `dice.canvasModels = []` or
+`dice.canvasPolyhedra = false` for cubes only. Changes apply to the next roll,
+including when Auto selects Canvas. CSS always uses cubes.
+
+The returned `sequence` has one entry per model face. Labels repeat when
+there are more faces than possible values. To compare shapes, open **Appearance**
+in the playground and roll **Classic dice set** under **Lists**.
+
+Canvas uses the same numeric labels as CSS.
 It lightly shades angled faces during rotation and clears the transparent
 background every frame. It uses the screen pixel ratio for sharp text. The front
 face shows the result when the die stops. Use `updateDicesSkin()` after changing
@@ -123,8 +149,8 @@ Use `clearDiceArea()` or `destroy()` to cancel active animations.
 ### When the result appears
 
 When a replacement die has the same number of sides as the previous die at that
-position, CSS and Canvas keep all six face values until peak speed. At that
-point the front shows the new result and the other five faces are randomized.
+position and the same model, CSS and Canvas keep all face values until peak speed. At that
+point the front shows the new result and the other faces are randomized.
 This also applies to consecutive rolls of the same result. Clearing the area
 discards the previous faces.
 
@@ -286,12 +312,12 @@ Feel free to customize the appearance of your dice with different skins:
 
 ### 💻 How It Works
 
-Tiny Dices works by creating a customizable, **3D cube** with **6 animated faces**. Every time you roll, the faces spin and reveal random numbers. 🎲✨
+Tiny Dices works by creating a customizable **3D die**. Every time you roll, the faces spin and reveal random numbers. 🎲✨
 
 - **The front face** shows the result of your roll 🥳
 - **The other faces** are randomized, creating a truly unique dice experience!
 
-You can also customize the cube's animation. Want it to spin forever? Or just do a quick 360? 🎡
+You can also customize the die's animation. Want it to spin forever? Or just do a quick 360? 🎡
 
 ---
 
