@@ -7,6 +7,17 @@ rendering. Start with [docs/README.md](docs/README.md) for the API guides and
 
 Follow [SECURITY.md](SECURITY.md) for private vulnerability reporting. Keep this policy at the repository root, outside `dist/`.
 
+## Changelog layout
+
+For version `MAJOR.MINOR.0`, use `changelog/MAJOR/MINOR.md`. For example,
+update [changelog/2/0.md](changelog/2/0.md) for v2.0.0 and use
+`changelog/2/1.md` for v2.1.0. Do not create an extra directory and
+`0.md` file for the zero patch number.
+
+Check for an existing release entry before creating a file. Edit it in
+place in English and preserve its Markdown style. Leave historical 1.x
+paths intact.
+
 ## Find the code
 
 See the [module map](docs/dev.md#module-map) for the generated vendor paths
