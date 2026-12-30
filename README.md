@@ -147,10 +147,10 @@ community. The library is licensed under [GPL-3.0-only](LICENSE).
 
 ---
 
-## 🔙 Back to Tiny Essentials
+## Back to Tiny Essentials
 
 Did you like this module? It’s part of the **Tiny Essentials** collection — a set of minimal yet powerful tools to make development easier.
-👉 [Click here to explore more Tiny Essentials modules](https://github.com/Tiny-Essentials/Tiny-Essentials)
+[Click here to explore more Tiny Essentials modules](https://github.com/Tiny-Essentials/Tiny-Essentials)
 
 ---
 
