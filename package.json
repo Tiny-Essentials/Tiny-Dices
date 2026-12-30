@@ -39,7 +39,7 @@
     "prettier": "prettier --write ./src/* && prettier --write ./test/*",
     "auto-build": "npm run build",
     "build": "npm run build:essentials && npm run build:js && npm run build:css",
-    "build:essentials": "npx tiny-essentials-fork --out-dir=src/tiny-modules libs/TinyColorValidator basics/objChecker/isJsonObject",
+    "build:essentials": "npx tiny-essentials-fork --out-dir=src/tiny-modules libs/TinyColorValidator libs/TinySimpleDice basics/objChecker/isJsonObject",
     "build:js": "tsc -p tsconfig.json && rollup -c && webpack --mode production",
     "build:css": "sass src/index.scss dist/TinyDices.css --no-source-map && sass src/index.scss dist/TinyDices.min.css --no-source-map --style=compressed",
     "build-clean": "npm run clean && npm run build",

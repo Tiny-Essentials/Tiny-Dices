@@ -1,4 +1,5 @@
 import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
+import TinySimpleDice from './tiny-modules/libs/TinySimpleDice.mjs';
 import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
 
 /**
@@ -47,7 +48,8 @@ import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
  * const container = document.getElementById('myDice');
  * const dice = new TinyDices(container);
  *
- * dice.roll('7,7,7');                    // Rolls 3d6
+ * dice.roll('7,7,7');                    // Rolls 3d7
+ * dice.rollExpression('2d6 + 3');      // Returns dice, final and steps
  * dice.roll('6,12,20');                 // Rolls d6, d12, and d20
  * dice.roll([10, 10], false, true);     // Rolls 2d10 with infinite spin
  * dice.roll([10, 10], true);            // Rolls 2d10 starting from 0
@@ -613,7 +615,7 @@ class TinyDices {
    * Generates a random integer between 1 and max (inclusive).
    * If `canZero` is true, the range becomes 0 to max (inclusive).
    *
-   * @param {number} max - The maximum value for the roll (inclusive).
+   * @param {number} max - The maximum integer value for the roll (inclusive).
    * @param {boolean} [canZero=false] - Whether the result can include 0.
    * @returns {number} A random integer between 1 and max, or 0 and max if `canZero` is true. Returns 0 if max <= 0.
    */
@@ -623,16 +625,8 @@ class TinyDices {
       throw new Error(`Invalid die max value: ${max}. All values must be positive numbers.`);
     }
 
-    // Valid number
-    if (max > 0) {
-      let maxValue = max;
-      let finalValue = 1;
-      if (canZero) {
-        maxValue++;
-        finalValue--;
-      }
-      return Math.floor(Math.random() * maxValue) + finalValue;
-    } else return 0;
+    if (max <= 0) return 0;
+    return new TinySimpleDice({ maxValue: max, allowZero: canZero }).roll();
   }
 
   /**
@@ -654,31 +648,52 @@ class TinyDices {
   }
 
   /**
-   * Parses input parameters to determine the dice configuration.
-   *
-   * @param {string|Array<number>} perDieValues - Optional: a comma-separated string or array of individual max values.
-   * @returns {number[]} - Parsed dice configuration.
+   * Resolve choice groups once and expand dice in expression order.
+   * @param {string} input
+   */
+  parseExpression(input) {
+    const { sides, modifiers } = TinySimpleDice.parseString(input.replace(/D(?=\d)/g, 'd'));
+    const perDieData = [];
+    for (const die of sides) {
+      if (!Number.isSafeInteger(die.sides) || die.count < 1 || die.count > 1000 - perDieData.length)
+        throw new RangeError('Expected safe integer sides and 1 to 1000 dice per expression.');
+      for (let i = 0; i < die.count; i++) perDieData.push(die.sides);
+    }
+    return { sides, modifiers, perDieData };
+  }
+
+  /**
+   * Parse a list of sizes or dice notation. Only the die sizes are returned.
+   * @param {string|number[]} perDieValues
+   * @returns {number[]}
    */
   parseRollConfig(perDieValues = '') {
-    // Get per die data
-    return typeof perDieValues === 'string' && perDieValues.length > 0
-      ? perDieValues
-          .trim()
-          .split(',')
-          .map((raw) => {
-            let val = 0;
-            try {
-              val = parseInt(raw.trim(), 10);
-            } catch {
-              val = 0;
-            }
-            if (typeof val === 'number' && !Number.isNaN(val) && Number.isFinite(val) && val > -1)
-              return val;
-            return -1;
-          })
-      : Array.isArray(perDieValues)
-        ? perDieValues
-        : [];
+    if (Array.isArray(perDieValues)) return perDieValues;
+    if (typeof perDieValues !== 'string' || !perDieValues) return [];
+    const parts = perDieValues.split(',').map((part) => part.trim());
+    if (/d\d/i.test(perDieValues)) {
+      const expression = parts.map((part) => (/^\d+$/.test(part) ? 'd' + part : part)).join(',');
+      return this.parseExpression(expression).perDieData;
+    }
+    return parts.map((part) => {
+      const value = parseInt(part, 10);
+      return Number.isFinite(value) && value >= 0 ? value : -1;
+    });
+  }
+
+  /**
+   * Evaluate modifiers with the same values shown on the cubes.
+   * @param {string} input Dice expression, e.g. "2d6 + 3, d8".
+   * @param {boolean} [canZero=false]
+   * @param {boolean} [rollInfinity=false]
+   */
+  rollExpression(input, canZero = false, rollInfinity = false) {
+    const { perDieData, modifiers } = this.parseExpression(input);
+    const values = perDieData.map((max) => this.#rollNumber(max, canZero));
+    const totals = TinySimpleDice.applyModifiers(values, modifiers);
+    this.clearDiceArea();
+    const dice = perDieData.map((max, i) => this.#renderRoll(values[i], max, canZero, rollInfinity));
+    return { dice, ...totals };
   }
 
   /**
@@ -763,8 +778,8 @@ class TinyDices {
       diceElements.wrapper = wrapper;
 
       // Get rot
-      const rotX = 360 * (3 + Math.floor(Math.random() * 5));
-      const rotY = 360 * (3 + Math.floor(Math.random() * 5));
+      const rotX = 360 * (3 + this.#rollNumber(4, true));
+      const rotY = 360 * (3 + this.#rollNumber(4, true));
 
       // Wrapper animation
       wrapper.style.animation = `tinyDiceSpinCubeCustom 2s ease-in-out forwards`;
@@ -871,13 +886,23 @@ class TinyDices {
    * @returns {DiceResult} - Array with results and face sequences for each die.
    */
   rollDice(max, canZero = false, rollInfinity = undefined) {
+    return this.#renderRoll(this.#rollNumber(max, canZero), max, canZero, rollInfinity);
+  }
+
+  /**
+   * @param {number} result
+   * @param {number} max
+   * @param {boolean} canZero
+   * @param {boolean} [rollInfinity]
+   */
+  #renderRoll(result, max, canZero, rollInfinity) {
     /** @type {DiceResult} */
     const cube = {
       reRollDice: () => [],
       stop: () => undefined,
       stopTimeout: null,
       sequence: [],
-      result: this.#rollNumber(max, canZero),
+      result,
     };
     if (this.#existsHtml()) {
       const data = this.insertDiceElement(cube.result, max, canZero, rollInfinity);
@@ -899,32 +924,14 @@ class TinyDices {
    */
   rollDices(perDieData, canZero = false, rollInfinity = false) {
     const cubes = [];
-    for (let i = 0; i < perDieData.length; i++) {
-      const max = perDieData[i];
-      /** @type {DiceResult} */
-      const cube = {
-        reRollDice: () => [],
-        stop: () => undefined,
-        stopTimeout: null,
-        sequence: [],
-        result: this.#rollNumber(max, canZero),
-      };
-      if (this.#existsHtml()) {
-        const data = this.insertDiceElement(cube.result, max, canZero, rollInfinity);
-        cube.sequence = data.sequence;
-        cube.reRollDice = data.reRollDice;
-        cube.stop = data.stop;
-        cube.stopTimeout = data.stopTimeout;
-      }
-      cubes.push(cube);
-    }
+    for (const max of perDieData) cubes.push(this.rollDice(max, canZero, rollInfinity));
     return cubes;
   }
 
   /**
    * Rolls the dice by clearing existing cubes and inserting new ones.
    *
-   * @param {string|Array<number>} perDieInput - Either a comma-separated string or array of max values per die.
+   * @param {string|Array<number>} perDieInput - Dice notation, comma-separated sizes or an array of sizes. Use rollExpression for totals.
    * @param {boolean} [canZero=false] - Whether 0 is a valid result.
    * @param {boolean} [rollInfinity=false] - Whether dice spin infinitely.
    * @returns {Array<DiceResult>} - Array with results and face sequences for each die.
