@@ -260,6 +260,42 @@ const rolls = dice.replaceDice(() => dice.rollDices([6, 12, 20]));
 An explicit `stop()` still shows the result immediately. `clearDiceArea()` and
 `destroy()` discard all motion. CSS keeps its original restart behavior.
 
+### Automatic face image sizing
+
+`autoResizeImages` defaults to `true` in CSS, Canvas and Auto. Each image
+is centered and fitted proportionally to its texture. The face background
+shows through any unused space. The model outline still clips the texture.
+
+```js
+const dice = new TinyDices(container, undefined, { autoResizeImages: true });
+await dice.setBgImg(imageDataUrl);
+dice.roll('d6,d12,d20');
+
+// Restore the previous image mapping on the current dice.
+dice.autoResizeImages = false;
+dice.updateDicesSkin();
+```
+
+Assigning `dice.bgImg` or calling `dice.setBgImg()` starts preparation immediately,
+even with an empty dice area. With property assignment, use `await dice.bgImgReady`
+to wait for this upload. Rolls started earlier receive the skin when ready.
+
+The model is unknown at upload, so the longest edge is capped at 102 CSS pixels
+(the widest face texture) multiplied by the device pixel ratio. Smaller images
+skip resampling. The original `bgImg` stays intact. CSS and Canvas reuse the
+prepared frames across rolls and `clearDiceArea()`. Playback starts when a
+die uses the skin. Replacing or removing the skin releases its cache once
+no dice use it.
+
+Oversized PNG and JPEG uploads use a single reduced texture. For animated
+GIF, APNG and WebP uploads, browsers with compatible frame decoders prepare
+the entire animation ahead of playback. External URLs, unsupported decoders
+and animations above the 8,388,608-pixel decoded cache budget keep their
+original source and use proportional display sizing.
+
+Disable the option for legacy CSS tiling and square Canvas mapping. Try
+**Appearance → Auto-resize face images** in the playground.
+
 ### Transparent faces and animated skins
 
 The area around a Canvas die is always transparent. To make the face itself

@@ -1,3 +1,4 @@
+import { uploadFaceImage, watchFaceImage } from './faceImage.mjs';
 import { canvasModelPacks, models } from './dieModels.mjs';
 /** @typedef {import('./dieModels.mjs').CanvasModel} CanvasModel */
 import { canUseCanvas, createCanvasDie } from './canvas.mjs';
@@ -8,6 +9,7 @@ import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
 /**
  * @typedef {Object} DiceOptions
  * @property {'css'|'canvas'|'auto'} [renderer='auto'] Built-in renderer.
+ * @property {boolean} [autoResizeImages=true] Fit images proportionally to the face texture.
  * @property {boolean} [canvasPolyhedra=true] Select from the allowed Canvas models.
  * @property {readonly CanvasModel[]} [canvasModels] Allowed polyhedra, defaulting to all.
  * @property {number} [maxValue=0] Default inclusive maximum.
@@ -113,6 +115,26 @@ class TinyDices {
   #automaticRenderer;
   /** @type {'css'|'canvas'|'auto'} */
   #renderer = 'auto';
+
+  #autoResizeImages = true;
+  #bgImgReady = Promise.resolve();
+  /** @type {WeakMap<HTMLElement, () => void>} */
+  #faceSubscriptions = new WeakMap();
+
+  /** Resolves once the current upload has been prepared or native playback selected. */
+  get bgImgReady() {
+    return this.#bgImgReady;
+  }
+
+  get autoResizeImages() {
+    return this.#autoResizeImages;
+  }
+
+  set autoResizeImages(value) {
+    if (this.#autoResizeImages === value) return;
+    this.#autoResizeImages = value;
+    this.#bgImgReady = uploadFaceImage(this, value ? this.#bgImg : null);
+  }
 
   canvasPolyhedra = true;
   /** @type {readonly CanvasModel[]} */
@@ -236,6 +258,7 @@ class TinyDices {
       options = /** @type {DiceOptions} */ (diceBase);
     }
     const { maxValue = 0, allowZero = false } = options;
+    this.autoResizeImages = options.autoResizeImages ?? true;
     this.canvasPolyhedra = options.canvasPolyhedra ?? true;
     this.canvasModels = options.canvasModels;
     this.renderer = options.renderer ?? this.#renderer;
@@ -515,8 +538,7 @@ class TinyDices {
    * @param {string|null} value - The background-image URL (must be a `data:` image by default).
    */
   set bgImg(value) {
-    this.#bgImg =
-      typeof value === 'string' && this.#isValidDataImage(value) ? value : null;
+    this.setBgImg(value);
   }
 
   /**
@@ -527,10 +549,15 @@ class TinyDices {
    *
    * @param {string|null} value - The background-image URL (must be a `data:` image by default).
    * @param {boolean} [forceUnsafe=false] - Allows setting non-data URLs if true (use with caution).
+   * @returns {Promise<void>} Resolves after preparing this upload or selecting original playback.
    */
   setBgImg(value, forceUnsafe = false) {
-    this.#bgImg =
+    const url =
       typeof value === 'string' && (forceUnsafe || this.#isValidDataImage(value)) ? value : null;
+    if (url === this.#bgImg) return this.#bgImgReady;
+    this.#bgImg = url;
+    this.#bgImgReady = uploadFaceImage(this, this.autoResizeImages ? url : null);
+    return this.#bgImgReady;
   }
 
   /**
@@ -669,12 +696,23 @@ class TinyDices {
     face.style.setProperty('--dice-selection-text', this.selectionTextSkin);
 
     // Background image
+    this.#faceSubscriptions.get(face)?.();
+    this.#faceSubscriptions.delete(face);
     const bgImg = this.bgImg;
     if (bgImg) {
-      face.style.backgroundImage = `url("${bgImg}")`;
+      const unsubscribe = watchFaceImage(
+        this,
+        bgImg,
+        (_, __, url) => {
+          face.style.backgroundImage = `url("${url}")`;
+        },
+        true,
+      );
+      this.#faceSubscriptions.set(face, unsubscribe);
       face.style.backgroundPosition = 'center';
-      face.style.backgroundSize = '100%';
-      face.style.backgroundRepeat = 'repeat';
+      // Native background sizing retains animated image playback.
+      face.style.backgroundSize = this.autoResizeImages ? 'contain' : '100%';
+      face.style.backgroundRepeat = this.autoResizeImages ? 'no-repeat' : 'repeat';
     }
   }
 
@@ -1060,6 +1098,7 @@ class TinyDices {
       diceElements.dispose = () => {
         cancelTimers();
         view?.dispose();
+        for (const face of diceElements.faces) this.#faceSubscriptions.get(face)?.();
       };
 
       // Insert the cube
@@ -1207,7 +1246,7 @@ class TinyDices {
     this.#selectionBgSkin = null;
     this.#selectionTextSkin = null;
     this.#bgSkin = null;
-    this.#bgImg = null;
+    this.setBgImg(null);
     this.#textSkin = null;
     this.#borderSkin = null;
 

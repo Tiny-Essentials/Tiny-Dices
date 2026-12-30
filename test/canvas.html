@@ -125,12 +125,16 @@
               ><label>CSS selection<input type="color" id="selection" value="#392780" /></label>
             </div>
             <label>Selected text<input type="color" id="selected" value="#ffffff" /></label>
+            <label class="switch"
+              >Auto-resize face images<input type="checkbox" id="resizeImages" checked
+            /></label>
             <label
               >Face image<input
                 type="file"
                 accept="image/png,image/apng,image/jpeg,image/webp,image/gif,image/avif"
                 id="image"
             /></label>
+            <output id="imageStatus" aria-live="polite"></output>
             <p>
               Animated GIF, WebP and APNG images keep playing after the die stops. Use transparent
               faces to reveal the image’s alpha channel.

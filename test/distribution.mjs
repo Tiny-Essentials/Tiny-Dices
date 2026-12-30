@@ -17,6 +17,7 @@ for (const name of Object.getOwnPropertyNames(TinyDices.prototype))
 assert.ok(members.has('canvasModelPacks'));
 assert.deepEqual(api.options.map((option) => option.name).sort(), [
   'allowZero',
+  'autoResizeImages',
   'canvasModels',
   'canvasPolyhedra',
   'maxValue',

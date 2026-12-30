@@ -196,7 +196,9 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
     activeModel = model;
     labels.length = 0;
   }
-  /** @type {HTMLImageElement | VideoFrame | null} */
+  let resize = dice.autoResizeImages;
+  let aspect = 1;
+  /** @type {HTMLImageElement | HTMLCanvasElement | VideoFrame | null} */
   let image = null;
   /** @type {string|null} */
   let source = null;
@@ -209,8 +211,9 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
     for (const layer of layers) layer.remove();
     layers.length = 0;
   }
-  /** @param {HTMLImageElement | VideoFrame | null} next */
-  function paint(next) {
+  /** @type {import('./faceImage.mjs').Paint} */
+  function paint(next, ratio) {
+    aspect = ratio;
     image = next;
     if (!next && source) {
       for (let i = 0; i < layerCount; i++) {
@@ -218,6 +221,7 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
         layer.alt = '';
         layer.style.cssText =
           'position:absolute;left:0;top:0;width:100px;height:100px;border-radius:10px;pointer-events:none';
+        layer.style.objectFit = resize ? 'contain' : 'fill';
         layer.src = source;
         container.appendChild(layer);
         layers.push(layer);
@@ -305,7 +309,11 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
       } else {
         ctx.fillStyle = fill;
         ctx.fill();
-        if (image) ctx.drawImage(image, -50, -50, 100, 100);
+        if (image) {
+          const w = resize ? Math.min(100, 100 * aspect) : 100;
+          const h = resize ? Math.min(100, 100 / aspect) : 100;
+          ctx.drawImage(image, -w / 2, -h / 2, w, h);
+        }
         // Darken existing pixels without adding opacity to transparent areas.
         ctx.globalCompositeOperation = 'source-atop';
         ctx.fillStyle = 'rgba(0,0,0,' + shade + ')';
@@ -361,12 +369,15 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
     fill = faceFill(ctx, background);
     text = dice.textSkin || 'white';
     border.border = dice.borderSkin || '';
-    if (source !== dice.bgImg) {
-      unsubscribe?.();
+    if (source !== dice.bgImg || resize !== dice.autoResizeImages) {
+      const previousSubscription = unsubscribe;
+      resize = dice.autoResizeImages;
       clearLayers();
       image = null;
       source = dice.bgImg;
-      unsubscribe = source ? watchFaceImage(source, paint) : undefined;
+      unsubscribe = source ? watchFaceImage(dice, source, paint) : undefined;
+      // Subscribe first so a resize toggle keeps the decoder and frame clock.
+      previousSubscription?.();
     }
     draw();
   }

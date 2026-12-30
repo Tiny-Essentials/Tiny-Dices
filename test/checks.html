@@ -605,6 +605,85 @@
       }
       for (const mode of ['css', 'canvas']) {
         const add = (group, name, fn) => scenario(group, name, fn, mode);
+        for (const mime of ['image/png', 'image/jpeg']) {
+          add(
+            visuals,
+            'Proportional face image · ' + mime,
+            async ({ make, doc, win, equal, check }) => {
+              const d = make(mode);
+              equal(d.autoResizeImages, true, 'Enabled by default');
+              equal(
+                make(mode, { autoResizeImages: false }).autoResizeImages,
+                false,
+                'Constructor opt-out',
+              );
+              d.bgSkin = 'transparent';
+              d.textSkin = 'transparent';
+              d.borderSkin = '1px solid transparent';
+              const tile = doc.createElement('canvas');
+              const wide = mime === 'image/png';
+              tile.width = wide ? 800 : 200;
+              tile.height = wide ? 200 : 800;
+              tile.getContext('2d').fillRect(0, 0, tile.width, tile.height);
+              const url = tile.toDataURL(mime);
+              const proto = win.CanvasRenderingContext2D.prototype;
+              const draw = proto.drawImage;
+              let reductions = 0;
+              proto.drawImage = function (source, ...args) {
+                if (
+                  source instanceof win.HTMLImageElement &&
+                  this.canvas.width < 800 &&
+                  this.canvas.height < 800
+                )
+                  reductions++;
+                return draw.call(this, source, ...args);
+              };
+              try {
+                if (wide) d.bgImg = url;
+                else d.setBgImg(url);
+                await d.bgImgReady;
+                equal(d.diceArea.childElementCount, 0, 'No die required to prepare a skin');
+                equal(reductions, 1, 'Downsampling completed at upload');
+                d.roll('d6,d20').forEach((die) => die.stop());
+                d.clearDiceArea();
+                d.setBgImg(url);
+                await d.bgImgReady;
+                d.rollDice(6).stop();
+                equal(reductions, 1, 'No repeat downsampling on roll or clear');
+              } finally {
+                proto.drawImage = draw;
+              }
+              const canvas = d.diceArea.querySelector('canvas');
+              const face = d.diceArea.querySelector('.face1');
+              if (canvas) {
+                const start = performance.now();
+                while (!alpha(canvas, 0, 0) && performance.now() - start < 1500) await frame();
+                check(alpha(canvas, wide ? 36 : 0, wide ? 0 : 36) > 0, 'Long axis fills texture');
+                equal(
+                  alpha(canvas, wide ? 0 : 36, wide ? 36 : 0),
+                  0,
+                  'Short axis leaves transparent space',
+                );
+              } else {
+                equal(face.style.backgroundSize, 'contain', 'Fit CSS texture');
+                equal(face.style.backgroundRepeat, 'no-repeat', 'No tiles');
+              }
+              d.autoResizeImages = false;
+              d.updateDicesSkin();
+              if (canvas) {
+                const start = performance.now();
+                while (!alpha(canvas, 35, 35) && performance.now() - start < 1500) await frame();
+                check(alpha(canvas, 35, 35) > 0, 'Legacy square mapping');
+              } else equal(face.style.backgroundRepeat, 'repeat', 'Legacy tiling');
+              d.autoResizeImages = true;
+              await d.bgImgReady;
+              d.updateDiceSkin(0);
+              equal(d.bgImg, url, 'Original image retained');
+              if (canvas) equal(alpha(canvas, 35, 35), 0, 'Fit restored');
+              else equal(face.style.backgroundSize, 'contain', 'Fit restored');
+            },
+          );
+        }
         add(visuals, 'Text dice, weighted slots and replay', ({ make, equal, check, rejects }) => {
           const d = make(mode, { allowZero: true });
           const labels = ['Fire', 'Ice', 'Ice', '🌙', 'Água', '<b>Trap</b>', 'No but', 'Wind'];
@@ -1191,13 +1270,55 @@
         'canvas',
       );
 
-      // Two 4x4 frames alternate red and blue every 200 ms, looping indefinitely.
+      // Two 480x120 frames alternate red and blue every 200 ms, looping indefinitely.
       const animatedSkins = {
-        GIF: 'data:image/gif;base64,R0lGODlhBAAEAPcfMQAAACQAAEgAAGwAAJAAALQAANgAAPwAAAAkACQkAEgkAGwkAJAkALQkANgkAPwkAABIACRIAEhIAGxIAJBIALRIANhIAPxIAABsACRsAEhsAGxsAJBsALRsANhsAPxsAACQACSQAEiQAGyQAJCQALSQANiQAPyQAAC0ACS0AEi0AGy0AJC0ALS0ANi0APy0AADYACTYAEjYAGzYAJDYALTYANjYAPzYAAD8ACT8AEj8AGz8AJD8ALT8ANj8APz8AAAAVSQAVUgAVWwAVZAAVbQAVdgAVfwAVQAkVSQkVUgkVWwkVZAkVbQkVdgkVfwkVQBIVSRIVUhIVWxIVZBIVbRIVdhIVfxIVQBsVSRsVUhsVWxsVZBsVbRsVdhsVfxsVQCQVSSQVUiQVWyQVZCQVbSQVdiQVfyQVQC0VSS0VUi0VWy0VZC0VbS0Vdi0Vfy0VQDYVSTYVUjYVWzYVZDYVbTYVdjYVfzYVQD8VST8VUj8VWz8VZD8VbT8Vdj8Vfz8VQAAqiQAqkgAqmwAqpAAqrQAqtgAqvwAqgAkqiQkqkgkqmwkqpAkqrQkqtgkqvwkqgBIqiRIqkhIqmxIqpBIqrRIqthIqvxIqgBsqiRsqkhsqmxsqpBsqrRsqthsqvxsqgCQqiSQqkiQqmyQqpCQqrSQqtiQqvyQqgC0qiS0qki0qmy0qpC0qrS0qti0qvy0qgDYqiTYqkjYqmzYqpDYqrTYqtjYqvzYqgD8qiT8qkj8qmz8qpD8qrT8qtj8qvz8qgAA/yQA/0gA/2wA/5AA/7QA/9gA//wA/wAk/yQk/0gk/2wk/5Ak/7Qk/9gk//wk/wBI/yRI/0hI/2xI/5BI/7RI/9hI//xI/wBs/yRs/0hs/2xs/5Bs/7Rs/9hs//xs/wCQ/ySQ/0iQ/2yQ/5CQ/7SQ/9iQ//yQ/wC0/yS0/0i0/2y0/5C0/7S0/9i0//y0/wDY/yTY/0jY/2zY/5DY/7TY/9jY//zY/wD8/yT8/0j8/2z8/5D8/7T8/9j8//z8/yH/C05FVFNDQVBFMi4wAwEAAAAh+QQEFAAfACwAAAAABAAEAAAICwAPCBxIUKCBgQEBACH5BAUUAAAALAAAAAAEAAQAAAgKAAEBG0iwoMGAAAA7',
-        WEBP: 'data:image/webp;base64,UklGRsAAAABXRUJQVlA4WAoAAAACAAAAAwAAAwAAQU5JTQYAAAD/////AABBTk1GSAAAAAAAAAAAAAMAAAMAAMgAAAJWUDggMAAAANABAJ0BKgQABAACADQloAJ0ugH4AAOwAP7w6Pf/ILlhdcjX/yA/5Af8gP/48gAAAEFOTUZEAAAAAAAAAAAAAwAAAwAAyAAAAFZQOCAsAAAAlAEAnQEqBAAEAAAANCWgAnS6AAOYAP75k2//kB//kB//kB//ID/iF3sgMAA=',
-        APNG: 'data:image/apng;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAACXBIWXMAAAABAAAAAQBPJcTWAAAACGFjVEwAAAACAAAAAPONk3AAAAAaZmNUTAAAAAAAAAAEAAAABAAAAAAAAAAAAAEABQAAXC5E3AAAABBJREFUeJxj/MuAACwMRHEANAcBC3iEuXMAAAAaZmNUTAAAAAEAAAAEAAAABAAAAAAAAAAAAAEABQAAx12uCAAAABhmZEFUAAAAAnicY2Rg+McAAywMSAA3BwAyPgEMwWFfVwAAAABJRU5ErkJggg==',
+        GIF: 'data:image/gif;base64,R0lGODlh4AF4AIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQAFAAAACwAAAAA4AF4AAAI/wABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgzatzIsaPHjyBDihxJsqTJkyhTqlzJsqXLlzBjypxJs6bNmzhz6tzJs6fPn0CDCh1KtKjRo0iTKl3KtKnTp1CjSp1KtarVq1izat3KtavXr2DDih1LtqzZs2jTql3Ltq3bt3Djyp1Lt67du3jz6t3Lt6/fv4ADCx5MuLDhw4gTK17MuLHjx5AjS55MubLly5gza97MubPnz6BDix5NurTp06hTq17NurXr17Bjy55Nu7bt27hz697Nu7fv38CDCx9OvLjx48iTK1/OvLnz59CjS59Ovbr169iza9/Ovbv37+DDi4wfT768+fPo06tfz769+/fw48ufT7++/fv48+vfz7+///8ABijggAQWaOCBCCao4IIMNujggxBGKOGEFFZo4YUYZqjhhhx26OGHIIYo4ogklmjiiSimqOKKLLbo4oswxijjjDTWaOONOOao44489ujjj0AGKeSQRBZp5JFIJqnkkkw26eSTUEYpZY0BAQAh+QQBFAABACwAAAAA4AF4AIEAAP8AAAAAAAAAAAAI/wABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgzatzIsaPHjyBDihxJsqTJkyhTqlzJsqXLlzBjypxJs6bNmzhz6tzJs6fPn0CDCh1KtKjRo0iTKl3KtKnTp1CjSp1KtarVq1izat3KtavXr2DDih1LtqzZs2jTql3Ltq3bt3Djyp1Lt67du3jz6t3Lt6/fv4ADCx5MuLDhw4gTK17MuLHjx5AjS55MubLly5gza97MubPnz6BDix5NurTp06hTq17NurXr17Bjy55Nu7bt27hz697Nu7fv38CDCx9OvLjx48iTK1/OvLnz59CjS59Ovbr169iza9/Ovbv37+DDi4wfT768+fPo06tfz769+/fw48ufT7++/fv48+vfz7+///8ABijggAQWaOCBCCao4IIMNujggxBGKOGEFFZo4YUYZqjhhhx26OGHIIYo4ogklmjiiSimqOKKLLbo4oswxijjjDTWaOONOOao44489ujjj0AGKeSQRBZp5JFIJqnkkkw26eSTUEYpZY0BAQA7',
+        WEBP: 'data:image/webp;base64,UklGRoQAAABXRUJQVlA4WAoAAAACAAAA3wEAdwAAQU5JTQYAAAAAAAAAAABBTk1GKAAAAAAAAAAAAN8BAHcAAMgAAAJWUDhMDwAAAC/fwR0ABxD9j/4HIqL/AQBBTk1GKAAAAAAAAAAAAN8BAHcAAMgAAABWUDhMDwAAAC/fwR0ABxDR//4HIqL/AQA=',
+        APNG: 'data:image/apng;base64,iVBORw0KGgoAAAANSUhEUgAAAeAAAAB4CAIAAACl9LZYAAAACGFjVEwAAAACAAAAAPONk3AAAAAaZmNUTAAAAAAAAAHgAAAAeAAAAAAAAAAAAAEABQAAYhVDXAAAAcBJREFUeJzt1DEBACAMwDDAv+dhgJ8eiYJe3bMAKDq/AwB4M2iAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBoi6UWEB70PmR5UAAAAaZmNUTAAAAAEAAAHgAAAAeAAAAAAAAAAAAAEABQAA+WapiAAAAcVmZEFUAAAAAnic7dQxAQAgDMCwgX/PYICfHomCXl0zZwDo2b8DAHgzaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiDJogCiDBogyaIAogwaIMmiAKIMGiLpPYwHvI75sVAAAAABJRU5ErkJggg==',
       };
       for (const [format, src] of Object.entries(animatedSkins)) {
+        scenario(
+          visuals,
+          format + ' CSS animation after upload',
+          async ({ make, equal, check, win, details }) => {
+            const d = make('css');
+            const proto = win.HTMLCanvasElement.prototype;
+            const encode = proto.toDataURL;
+            let prepared = 0;
+            proto.toDataURL = function (...args) {
+              prepared++;
+              return encode.apply(this, args);
+            };
+            try {
+              const ready = d.setBgImg(src);
+              check(ready === d.bgImgReady, 'Both upload APIs share readiness');
+              await ready;
+              details.uploadFrames = prepared;
+              check(
+                prepared === 0 || prepared === 2,
+                'Prepare both frames or use native animation',
+              );
+              equal(
+                d.diceArea.childElementCount,
+                0,
+                'No animation started on a die during preparation',
+              );
+            } finally {
+              proto.toDataURL = encode;
+            }
+            d.rollDice(6).stop();
+            const face = d.diceArea.querySelector('.face1');
+            const initial = face.style.backgroundImage;
+            if (prepared) {
+              const start = performance.now();
+              while (face.style.backgroundImage === initial && performance.now() - start < 1500)
+                await frame();
+              check(face.style.backgroundImage !== initial, 'Prepared CSS frames play');
+            } else check(initial.includes(src), 'Native animation retained');
+            equal(face.style.backgroundSize, 'contain', 'Native proportional sizing');
+          },
+          'css',
+        );
         scenario(
           visuals,
           format + ' playback after stopping and changing skins',
@@ -1205,6 +1326,7 @@
             const d = make();
             d.bgSkin = 'transparent';
             d.setBgImg(src);
+            await d.bgImgReady;
             const dice = d.roll('2d6', false, true);
             await frame();
             dice.forEach((die) => die.stop());
@@ -1216,6 +1338,7 @@
               const img = d.diceArea.querySelector('img');
               if (img?.naturalWidth) {
                 details.playback = 'Native image layer';
+                equal(img.style.objectFit, 'contain', 'Native animation fits face');
                 check(
                   img.src === src && img.style.display !== 'none',
                   'Native layer on front face',
@@ -1223,7 +1346,7 @@
                 break;
               }
               const pos = Math.round(first.width * 0.32);
-              const read = (c) => c.getContext('2d').getImageData(pos, pos, 1, 1).data;
+              const read = (c) => c.getContext('2d').getImageData(pos, first.height / 2, 1, 1).data;
               const [r, , b, a] = read(first);
               if (!a) continue;
               const color = r > b ? 'red' : 'blue';
@@ -1233,6 +1356,7 @@
             }
             if (!details.playback) {
               details.playback = 'Canvas';
+              equal(alpha(first, 30, 30), 0, 'Animated frame keeps aspect ratio');
               details.colors = colors;
               equal(colors.length, 4, 'Expected multiple animation cycles');
             }
@@ -1240,9 +1364,9 @@
             d.setBgImg(null);
             d.updateDiceSkin(0);
             await pause(240);
-            equal(alpha(first, 30, 30), 0, 'No stale frame after removing a skin');
+            equal(alpha(first, 30, 0), 0, 'No stale frame after removing a skin');
             check(
-              alpha(second, 30, 30) > 0 || second.parentElement.querySelector('img'),
+              alpha(second, 30, 0) > 0 || second.parentElement.querySelector('img'),
               'Second die keeps the shared skin',
             );
             d.clearDiceArea();

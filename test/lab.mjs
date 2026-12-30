@@ -71,6 +71,7 @@ function skin() {
     d.textSkin = $('ink').value;
     d.selectionBgSkin = $('selection').value;
     d.selectionTextSkin = $('selected').value;
+    d.autoResizeImages = $('resizeImages').checked;
     d.setBgImg(image);
     if ($('target').value === 'all') d.updateDicesSkin();
     else d.updateDiceSkin(Number($('target').value));
@@ -358,6 +359,7 @@ $('reset').onclick = () => {
   $('config').reset();
   $('fill').disabled = false;
   image = null;
+  $('imageStatus').textContent = '';
   $('surface').value = '#11141e';
   $('surface').oninput();
   $('stage').className = 'dots';
@@ -467,6 +469,7 @@ $('state').onclick = safe(() => {
       textSkin: d.textSkin,
       selectionBgSkin: d.selectionBgSkin,
       selectionTextSkin: d.selectionTextSkin,
+      autoResizeImages: d.autoResizeImages,
       image: !!d.bgImg,
     })),
   );
@@ -505,20 +508,30 @@ $('transparent').onchange = () => {
   $('fill').disabled = $('transparent').checked;
   skin();
 };
+$('resizeImages').onchange = safe(skin);
 $('image').onchange = () => {
   const file = $('image').files[0];
   if (!file) return;
+  $('imageStatus').textContent = 'Reading image…';
   const reader = new FileReader();
-  reader.onload = () => {
+  reader.onerror = () => {
+    if ($('image').files[0] === file) $('imageStatus').textContent = 'Unable to read image.';
+  };
+  reader.onload = async () => {
     if ($('image').files[0] !== file) return;
     image = reader.result;
+    $('imageStatus').textContent = 'Preparing skin…';
     skin();
+    await Promise.all(Object.values(engines).map((d) => d.bgImgReady));
+    if ($('image').files[0] === file)
+      $('imageStatus').textContent = primary().bgImg ? 'Skin ready' : 'Unsupported image.';
   };
   reader.readAsDataURL(file);
 };
 $('removeImage').onclick = () => {
   image = null;
   $('image').value = '';
+  $('imageStatus').textContent = '';
   skin();
 };
 sync();
