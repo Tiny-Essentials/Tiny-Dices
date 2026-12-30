@@ -1,0 +1,57 @@
+# Working on Tiny Dices
+
+Tiny Dices is an English-language JavaScript library for numeric and text dice.
+One class, `TinyDices`, supports headless rolls, CSS cubes and transparent Canvas
+rendering. Start with [README.md](README.md) for user examples and
+[docs/runtime.md](docs/runtime.md) for the short integration guide.
+
+## Find the code
+
+| Task | Start here | Related checks |
+| --- | --- | --- |
+| Options, parsing, results, skins and lifecycle | `src/index.mjs` | `test/index.mjs` |
+| Canvas capability probe, projection, motion and labels | `src/canvas.mjs` | `test/checks.html` |
+| Model packs, face geometry and rounded cube outline | `src/dieModels.mjs`, `src/dieSurface.mjs` | `test/models.mjs` |
+| Animated images and resource cleanup | `src/faceImage.mjs` | `test/checks.html` |
+| CSS-only cube layout and animation | `src/index.scss` | `test/checks.html` |
+| Browser playground | `test/canvas.html`, `test/lab.mjs`, `test/lab.css` | `test/server.mjs` |
+| Module formats and browser global | `package.json`, `tsconfig.json`, `rollup.config.mjs`, `src/build.mjs`, `webpack.config.mjs` | `test/index.cjs`, `test/index.js` |
+| Distribution guides and API index | `scripts/build-docs.mjs`, `docs/runtime.md` | `test/distribution.mjs` |
+
+## Build and verify
+
+Use Node.js 24 and npm with the committed lockfile. From a fresh checkout run
+`npm ci`, `npm run build`, then `npm test`. Tests import the generated files.
+The full build first uses Tiny Essentials to populate the ignored
+`src/tiny-modules` directory. Change the dependency or the `build:essentials`
+recipe for vendor updates. Local edits to generated vendor files disappear on rebuild.
+
+- After initial setup, `npm run build:js` checks JS and JSDoc with TypeScript,
+  emits ESM and declarations, builds CommonJS and the browser bundle, and
+  refreshes distribution documentation. Use `npm run build:css` for Sass.
+- `npm run build:docs` refreshes guides from an existing JS build.
+  Edit tracked sources. The ignored `dist/` tree is generated.
+- Run `npm run serve` and open http://127.0.0.1:8453/ for the playground or
+  http://127.0.0.1:8453/test/checks.html for browser checks. Set PORT to change
+  the port. Browser checks run separately from `npm test`.
+- Use `npm pack --dry-run` to inspect the shipping files without publishing.
+
+## Follow a roll
+
+1. `parseRollConfig` handles lists. `parseExpression` delegates notation to
+   TinySimpleDice. `rollExpression` samples once and applies modifiers to the
+   same values that reach the renderer. Preserve the expression limit of 1,000 dice.
+2. `roll` and `rollExpression` replace a batch. `rollDice`, `rollDices` and
+   `rollText` append. Text rolls use one-based slots internally and expose
+   a zero-based index. Test both headless and rendered results.
+3. `#renderRoll` returns synchronously. With a DOM, `insertDiceElement`
+   delegates to the custom callback or the built-in generator in
+   `#insertCreateCube`. Model filters affect geometry only. CSS stays cubic.
+4. `replaceDice` hands off motion by position before disposal. Preserve the
+   front-facing resting pose, the peak-speed visual reveal, early stop and
+   infinite spins. Check repeated rolls, renderer switches and cleanup when
+   modifying animation or shared image subscriptions.
+
+Keep code comments, documentation and playground text in English. Document
+public changes in JSDoc and the integration examples. Check the emitted
+`dist/index.d.mts` and add coverage for any new behavior.

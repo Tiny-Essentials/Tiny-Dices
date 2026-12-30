@@ -1,0 +1,9 @@
+# Tiny Dices playground
+
+> Local demo and browser checks for the built Tiny Dices library.
+
+- [Distribution index](/dist/llms.txt)
+- [API metadata](/dist/api.json)
+- [Runtime guide](/dist/README.md)
+- [Playground](/)
+- [Browser checks](/test/checks.html)

@@ -12,6 +12,35 @@ const routes = new Map([
   ['/dist/TinyDices.min.js', ['../dist/TinyDices.min.js', 'text/javascript']],
 ]);
 
+// Expose only the distribution guides and the files linked by their index.
+for (const file of [
+  'AGENTS.md',
+  'README.md',
+  'llms.txt',
+  'api.json',
+  'index.d.mts',
+  'index.mjs',
+  'index.cjs',
+  'canvas.mjs',
+  'dieModels.mjs',
+  'dieSurface.mjs',
+  'faceImage.mjs',
+  'tiny-modules/libs/TinySimpleDice.mjs',
+  'tiny-modules/libs/TinyColorValidator.mjs',
+  'tiny-modules/basics/objChecker.mjs',
+  'TinyDices.min.css',
+]) {
+  const type = file.endsWith('.json')
+    ? 'application/json'
+    : file.endsWith('.css')
+      ? 'text/css'
+      : file.endsWith('.mjs')
+        ? 'text/javascript'
+        : 'text/plain';
+  routes.set('/dist/' + file, ['../dist/' + file, type]);
+}
+routes.set('/llms.txt', ['./distribution-index.txt', 'text/plain']);
+
 createServer(async (request, response) => {
   const route = routes.get(request.url.split('?')[0]);
   if (!route) {

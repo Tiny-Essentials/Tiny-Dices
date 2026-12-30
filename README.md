@@ -14,7 +14,20 @@
 
 # 🎲 Tiny Dices - Fun 3D Dice Rolling with JavaScript
 
+[Agent guide](AGENTS.md) · [Repository index](llms.txt) · [Runtime guide](docs/runtime.md)
+
 Welcome to **Tiny Dices**! This JavaScript library is here to bring an extra layer of fun and magic to your dice-rolling experience. ✨ Whether you're rolling for your favorite tabletop RPG or just need some virtual dice to shake things up, TinyDices makes it all possible with style!
+
+### Exploring a deployed build
+
+When only the distribution is available, start with `dist/llms.txt`. Its links
+are relative to the deployed folder. Read `dist/README.md` for examples,
+`dist/api.json` for versioned signatures and model packs, and
+`dist/index.d.mts` for the complete types. The build generates these files
+alongside the JavaScript modules. Deploy the entire folder to keep the links
+working. If you host it under a subpath, link to its `llms.txt` from your
+site index. The local playground serves this index at
+[/dist/llms.txt](http://127.0.0.1:8453/dist/llms.txt).
 
 ### Inspiration ✨
 

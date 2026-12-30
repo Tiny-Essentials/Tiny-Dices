@@ -1,0 +1,72 @@
+# Tiny Dices runtime guide
+
+Tiny Dices rolls tabletop dice with JavaScript. TinySimpleDice handles random
+values, notation and arithmetic. TinyDices adds text outcomes, skins and
+animated rendering. A DOM is optional.
+
+## Load the library
+
+With npm, use `import TinyDices from 'tiny-dices'` or
+`const TinyDices = require('tiny-dices')`. For a standalone copy, keep the
+module tree together and import the entry file relative to your application.
+
+```js
+import TinyDices from './index.mjs';
+
+const dice = new TinyDices({ maxValue: 6 });
+const { dice: rolls, final, steps } = dice.rollExpression('2d6 + 3');
+const encounter = dice.rollText(['Quiet', 'Quiet', 'Patrol', 'Ambush']);
+console.log(rolls.map(die => die.result), final, steps, encounter.result);
+```
+
+For a classic browser script, serve these files from the same directory as
+the page or adjust the two asset URLs. Both renderers use the stylesheet.
+
+```html
+<link rel="stylesheet" href="./TinyDices.min.css">
+<div id="dice"></div>
+<script src="./TinyDices.min.js"></script>
+<script>
+  const dice = new window.TinyDices(document.getElementById('dice'), undefined, {
+    renderer: 'auto',
+    canvasPolyhedra: true
+  });
+  dice.roll('d6,d12,d20');
+</script>
+```
+
+## Choose a method
+
+| Goal | Example | Behavior |
+| --- | --- | --- |
+| Get a number | `dice.rollNumber(20)` | No rendering |
+| Parse sizes | `dice.parseRollConfig('6,2d8')` | Returns `[6, 8, 8]` |
+| Inspect notation | `dice.parseExpression('2d6 + 3')` | Returns sides, modifiers and expanded sizes |
+| Replace the batch | `dice.roll([6, 20])` | Returns an array of dice |
+| Apply arithmetic | `dice.rollExpression('2d6 + 3')` | Returns dice, final and steps |
+| Append dice | `dice.rollDice(6)`, `dice.rollDices([8, 12])` | One die or an array |
+| Append a text die | `dice.rollText(['Yes', 'No'])` | String result and zero-based index |
+| Replay a text slot | `dice.rollText(['Yes', 'No'], false, 1)` | Selects No |
+| Replace with a custom batch | `dice.replaceDice(() => dice.rollText(['Sun', 'Moon']))` | Returns the callback result |
+
+Use `rollExpression` for totals. In a size list, a bare number represents a
+die size. Repeated text entries increase their probability. Headless rolls
+have an empty display sequence. The result is synchronous and readable
+before any visual reveal.
+
+## Rendering and lifetime
+
+- The default renderer is `auto`. Inspect `dice.resolvedRenderer` for the
+  chosen mode. CSS draws cubes. Canvas uses an alpha-enabled 2D context and
+  projects 3D faces. WebGL is used for capability detection.
+- Set `dice.canvasModels = TinyDices.canvasModelPacks.regular` to restrict
+  shapes. Canvas selects the smallest allowed size that fits, falling back
+  to the largest available. An empty list or `canvasPolyhedra = false` gives
+  cubes. Model choice leaves the outcome range unchanged.
+- Use `dice.bgSkin`, `dice.textSkin`, `dice.borderSkin` and `dice.setBgImg()`
+  for appearance. Call `dice.updateDicesSkin()` to refresh existing dice.
+- Finite rolls reveal near peak speed. For an infinite spin, call
+  `const die = dice.rollDice(20, false, true)` then `die.stop()`.
+  At rest, `die.sequence[0]` shows the outcome on a rendered die.
+- `dice.clearDiceArea()` removes the current batch and releases its resources.
+  Call `dice.destroy()` when disposing of the instance.

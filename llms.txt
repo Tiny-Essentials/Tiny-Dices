@@ -1,0 +1,17 @@
+# Tiny Dices
+
+> JavaScript dice roller for RPGs and tabletop applications. TinyDices supports dice expressions, plain-text outcomes, headless operation, CSS cubes and Canvas polyhedra.
+
+## Repository
+
+- [Contributor guide](AGENTS.md) — source map, build commands and behavioral constraints
+- [User guide](README.md) — installation, configuration and examples
+- [Integration guide](docs/runtime.md) — runtime behavior and API choices
+- [Package metadata](package.json) — version, exports, license and scripts
+- [Public implementation](https://github.com/Tiny-Essentials/Tiny-Dices/blob/main/src/index.mjs) — TinyDices class and JSDoc
+- [Browser checks](https://github.com/Tiny-Essentials/Tiny-Dices/blob/main/test/checks.html) — executable behavior examples
+
+## Distribution
+
+The build creates a separate llms.txt, README.md and api.json inside dist.
+Those files describe the exact build using paths relative to the deployed directory.

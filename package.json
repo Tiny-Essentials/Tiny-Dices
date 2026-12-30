@@ -33,7 +33,7 @@
   ],
   "scripts": {
     "serve": "node test/server.mjs",
-    "test": "npm run test:mjs && npm run test:cjs && npm run test:js",
+    "test": "npm run test:mjs && npm run test:cjs && npm run test:js && node test/distribution.mjs",
     "test:js": "node -r @babel/register test/index.js",
     "test:mjs": "node test/index.mjs",
     "test:cjs": "node test/index.cjs",
@@ -41,7 +41,8 @@
     "auto-build": "npm run build",
     "build": "npm run build:essentials && npm run build:js && npm run build:css",
     "build:essentials": "npx tiny-essentials-fork --out-dir=src/tiny-modules libs/TinyColorValidator libs/TinySimpleDice basics/objChecker/isJsonObject",
-    "build:js": "tsc -p tsconfig.json && rollup -c && webpack --mode production",
+    "build:js": "tsc -p tsconfig.json && rollup -c && webpack --mode production && npm run build:docs",
+    "build:docs": "node scripts/build-docs.mjs",
     "build:css": "sass src/index.scss dist/TinyDices.css --no-source-map && sass src/index.scss dist/TinyDices.min.css --no-source-map --style=compressed",
     "build-clean": "npm run clean && npm run build",
     "build-dist": "npm run build",
