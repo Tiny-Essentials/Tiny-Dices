@@ -1,0 +1,158 @@
+/** @param {CanvasRenderingContext2D} ctx @param {string} color */
+function faceFill(ctx, color) {
+  if (!color.startsWith('linear-gradient(')) return color;
+  const stops = color.slice(16, -1).split(/,\s*(?![^()]*\))/);
+  const direction = stops[0];
+  let angle = Math.PI;
+  if (/^(to |[-+\d])/.test(direction)) {
+    stops.shift();
+    if (direction.startsWith('to ')) {
+      const x = Number(direction.includes('right')) - Number(direction.includes('left'));
+      const y = Number(direction.includes('top')) - Number(direction.includes('bottom'));
+      angle = Math.atan2(x, y);
+    } else {
+      angle =
+        parseFloat(direction) *
+        (direction.endsWith('deg') ? Math.PI / 180 : direction.endsWith('turn') ? Math.PI * 2 : 1);
+    }
+  }
+  const x = Math.sin(angle),
+    y = -Math.cos(angle);
+  const radius = 50 * (Math.abs(x) + Math.abs(y));
+  const gradient = ctx.createLinearGradient(-x * radius, -y * radius, x * radius, y * radius);
+  stops.forEach((stop, i) => {
+    const match = stop.trim().match(/^(.*?)\s+([\d.]+)%$/);
+    const offset = match ? Number(match[2]) / 100 : i / Math.max(1, stops.length - 1);
+    gradient.addColorStop(Math.min(1, Math.max(0, offset)), match ? match[1] : stop.trim());
+  });
+  return gradient;
+}
+
+/**
+ * @param {import('./index.mjs').default} dice
+ * @param {number[]} values
+ * @param {number} rotX
+ * @param {number} rotY
+ * @param {boolean} infinite
+ */
+export function createCanvasCube(dice, values, rotX, rotY, infinite) {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'dice-canvas';
+  canvas.setAttribute('role', 'img');
+  // Allow room for the full diagonal of a rotating 100px cube.
+  const size = 180;
+  canvas.width = canvas.height = Math.ceil(size * (window.devicePixelRatio || 1));
+  canvas.style.cssText = `display:block;width:${size}px;height:${size}px;margin:${(100 - size) / 2}px;background:transparent`;
+  const context = canvas.getContext('2d', { alpha: true });
+  if (!context) throw new Error('Canvas 2D is unavailable.');
+  const ctx = context;
+  const scale = canvas.width / size;
+  ctx.setTransform(scale, 0, 0, scale, canvas.width / 2, canvas.height / 2);
+  ctx.font = 'bold 34px "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  let frame = 0;
+  let disposed = false;
+  let progress = 0;
+  const duration = infinite ? 4000 : Math.max(1, dice.stopTime);
+  const start = performance.now();
+  /** @type {HTMLImageElement | null} */
+  let image = null;
+  /** @type {string | CanvasGradient} */
+  let fill = '';
+  let text = '';
+  const border = document.createElement('div').style;
+
+  function draw() {
+    if (disposed || !values.length) return;
+    ctx.clearRect(-size / 2, -size / 2, size, size);
+    const a = (progress * rotX * Math.PI) / 180;
+    const b = (progress * rotY * Math.PI) / 180;
+    const cx = Math.cos(a),
+      sx = Math.sin(a),
+      cy = Math.cos(b),
+      sy = Math.sin(b);
+    // Rotate the cube's local axes around Y then X. Positive Z faces the viewer.
+    const x = [cy, sx * sy, -cx * sy];
+    const y = [0, cx, sx];
+    const z = [sy, -sx * cy, cx * cy];
+    const right = x.map((n) => -n);
+    const back = z.map((n) => -n);
+    const top = y.map((n) => -n);
+    const faces = [
+      [z, x, y],
+      [x, back, y],
+      [back, right, y],
+      [right, z, y],
+      [top, x, z],
+      [y, x, back],
+    ];
+    faces.forEach(([normal, u, v], i) => {
+      if (normal[2] <= 0.0001) return;
+      ctx.save();
+      // Orthographic projection of the face's two tangent vectors and center.
+      ctx.transform(u[0], u[1], v[0], v[1], normal[0] * 50, normal[1] * 50);
+      ctx.beginPath();
+      ctx.roundRect(-50, -50, 100, 100, 10);
+      ctx.clip();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (image?.naturalWidth) ctx.drawImage(image, -50, -50, 100, 100);
+      ctx.fillStyle = 'rgba(0,0,0,' + (1 - normal[2]) * 0.36 + ')';
+      ctx.fill();
+      if (border.borderStyle && border.borderStyle !== 'none' && border.borderStyle !== 'hidden') {
+        ctx.strokeStyle = border.borderColor;
+        ctx.lineWidth = 2 * parseFloat(border.borderWidth);
+        if (border.borderStyle === 'dashed') ctx.setLineDash([8, 5]);
+        if (border.borderStyle === 'dotted') ctx.setLineDash([2, 4]);
+        ctx.stroke();
+      }
+      ctx.fillStyle = text;
+      ctx.fillText(String(values[i]), 0, 1, 88);
+      ctx.restore();
+    });
+  }
+
+  function updateSkin() {
+    fill = faceFill(ctx, dice.bgSkin || 'transparent');
+    text = dice.textSkin || 'white';
+    border.border = dice.borderSkin || '';
+    if (image) image.onload = null;
+    image = null;
+    if (dice.bgImg) {
+      image = new Image();
+      image.onload = draw;
+      image.src = dice.bgImg;
+    }
+    draw();
+  }
+
+  /** @param {number} time */
+  function animate(time) {
+    const t = Math.max(0, time - start) / duration;
+    progress = infinite ? t % 1 : (1 - Math.cos(Math.PI * Math.min(1, t))) / 2;
+    draw();
+    if (!disposed && (infinite || t < 1)) frame = requestAnimationFrame(animate);
+  }
+
+  updateSkin();
+  frame = requestAnimationFrame(animate);
+  return {
+    canvas,
+    updateSkin,
+    render() {
+      canvas.setAttribute('aria-label', String(values[0]));
+      draw();
+    },
+    stop() {
+      cancelAnimationFrame(frame);
+      progress = 0;
+    },
+    dispose() {
+      disposed = true;
+      cancelAnimationFrame(frame);
+      if (image) image.onload = null;
+    },
+  };
+}

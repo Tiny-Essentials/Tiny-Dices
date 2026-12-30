@@ -1,9 +1,11 @@
+import { createCanvasCube } from './canvas.mjs';
 import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
 import TinySimpleDice from './tiny-modules/libs/TinySimpleDice.mjs';
 import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
 
 /**
  * @typedef {Object} DiceOptions
+ * @property {'css'|'canvas'} [renderer='css'] Built-in cube renderer.
  * @property {number} [maxValue=0] Default inclusive maximum.
  * @property {boolean} [allowZero=false] Allow zero on rolls.
  */
@@ -23,6 +25,8 @@ import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
 
 /**
  * @typedef {Object} DiceElement
+ * @property {() => void} [updateSkin]
+ * @property {() => void} [dispose]
  * @property {HTMLElement[]} faces - An array of six face elements.
  * @property {HTMLElement|null} container - The outer wrapper element.
  * @property {HTMLElement|null} wrapper - The rotating inner cube element.
@@ -38,7 +42,7 @@ import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
  */
 
 /**
- * TinyDices - JavaScript class for rendering animated 3D dice with HTML/CSS.
+ * TinyDices - JavaScript class for rendering animated 3D dice with CSS or transparent Canvas.
  *
  * Created by: Yasmin Seidel (JasminDreasond)
  * Co-developed with: ChatGPT (OpenAI) as coding assistant
@@ -82,6 +86,19 @@ class TinyDices {
   #elements = [];
 
   #defaults;
+  /** @type {'css'|'canvas'} */
+  #renderer = 'css';
+
+  /** Built-in renderer for newly created dice. */
+  get renderer() {
+    return this.#renderer;
+  }
+
+  set renderer(value) {
+    if (value !== 'css' && value !== 'canvas') throw new TypeError('Expected css or canvas.');
+    this.#renderer = value;
+  }
+
   #cubeId = 0; // used for incremental z-index to avoid overlapping issues
   #destroyed = false;
   #stopTime = 2000;
@@ -160,6 +177,7 @@ class TinyDices {
       options = /** @type {DiceOptions} */ (diceBase);
     }
     const { maxValue = 0, allowZero = false } = options;
+    this.renderer = options.renderer ?? 'css';
     this.#defaults = new TinySimpleDice({ maxValue, allowZero });
 
     if (typeof createCubeScript === 'function') this.#createCube = createCubeScript;
@@ -640,6 +658,7 @@ class TinyDices {
     const element = this.#elements[parsedIndex];
 
     if (element) {
+      element.updateSkin?.();
       for (const index2 in element.faces) this.#updateDiceFaceSkin(element.faces[index2]);
       return true;
     } else return false;
@@ -769,6 +788,7 @@ class TinyDices {
    * Resets internal cube counter to avoid z-index conflicts.
    */
   clearDiceArea() {
+    for (const element of this.#elements) element.dispose?.();
     this.#cubeId = 0;
     if (typeof HTMLElement !== 'undefined' && this.diceArea instanceof HTMLElement)
       this.diceArea.innerHTML = '';
@@ -807,37 +827,37 @@ class TinyDices {
       container.style.zIndex = String(1000 + this.addCubeId()); // each dice with higher priority
       diceElements.container = container;
 
-      // Wrapper
-      const wrapper = document.createElement('div');
-      wrapper.className = `cube-wrapper${rollInfinity ? ` spin-infinite` : ''}`;
-      diceElements.wrapper = wrapper;
-
-      // Get rot
       const rotX = 360 * (3 + this.#rollNumber(4, true));
       const rotY = 360 * (3 + this.#rollNumber(4, true));
-
-      // Wrapper animation
-      wrapper.style.animation = `tinyDiceSpinCubeCustom 2s ease-in-out forwards`;
-      wrapper.style.setProperty('--rotX', `${rotX}deg`);
-      wrapper.style.setProperty('--rotY', `${rotY}deg`);
+      /** @type {number[]} */
+      const sequence = [];
+      const view = this.renderer === 'canvas'
+        ? createCanvasCube(this, sequence, rotX, rotY, rollInfinity)
+        : null;
+      const wrapper = view?.canvas ?? document.createElement('div');
+      diceElements.wrapper = wrapper;
+      if (view) {
+        diceElements.updateSkin = view.updateSkin;
+        container.style.display = 'flex';
+        container.style.alignItems = 'center';
+        container.style.justifyContent = 'center';
+      } else {
+        wrapper.className = `cube-wrapper${rollInfinity ? ' spin-infinite' : ''}`;
+        wrapper.style.animation = `tinyDiceSpinCubeCustom ${this.#stopTime}ms ease-in-out forwards`;
+        wrapper.style.setProperty('--rotX', `${rotX}deg`);
+        wrapper.style.setProperty('--rotY', `${rotY}deg`);
+      }
 
       /**
        *  Create the cube
        * @param {boolean} [isFinal=false]
        */
       const rollDice = (isFinal = false) => {
-        const sequence = [];
+        sequence.length = 0;
         const countSeq = new Set();
         const min = !canZero ? 0 : -1;
 
-        diceElements.faces = [];
-        wrapper.textContent = '';
         for (let i = 1; i <= 6; i++) {
-          // Element
-          const face = document.createElement('div');
-          face.className = `face face${i}`;
-          this.#updateDiceFaceSkin(face);
-
           // Ignored results
           if (i !== 1 || !isFinal) {
             let roll;
@@ -864,45 +884,45 @@ class TinyDices {
             if (roll < 1) roll = 0;
             sequence.push(roll);
             countSeq.add(roll);
-            face.textContent = String(roll);
           }
           // The result!
           else {
-            face.textContent = String(result);
             sequence.push(result);
             countSeq.add(result);
           }
-          // Side added
-          wrapper.appendChild(face);
-          diceElements.faces.push(face);
+        }
+        if (view) view.render();
+        else {
+          wrapper.textContent = '';
+          diceElements.faces = sequence.map((value, index) => {
+            const face = document.createElement('div');
+            face.className = `face face${index + 1}`;
+            this.#updateDiceFaceSkin(face);
+            face.textContent = String(value);
+            wrapper.appendChild(face);
+            return face;
+          });
         }
         return sequence;
       };
 
-      // The sequence
-      let sequence = rollDice();
-
-      /** @type {NodeJS.Timeout|null} */
-      let rollProgress = null;
-
-      // Stop cube animation
-      let continueAnimation = true;
-      const stop = () => {
-        continueAnimation = false;
-        if (rollProgress) clearTimeout(rollProgress);
-        rollProgress = null;
-        if (wrapper) wrapper.classList.add('stopped');
-        sequence = rollDice(true);
-      };
-
+      rollDice();
       /** @type {NodeJS.Timeout|null} */
       let stopTimeout = null;
+      const stop = () => {
+        if (stopTimeout) clearTimeout(stopTimeout);
+        if (view) view.stop();
+        else {
+          wrapper.classList.remove('spin-infinite');
+          wrapper.style.animation = 'none';
+          wrapper.classList.add('stopped');
+        }
+        rollDice(true);
+      };
       if (!rollInfinity) stopTimeout = setTimeout(stop, this.#stopTime);
-
-      const rdChanges = this.#stopTime / this.#rdChangerAmount;
-      const continueAnim = () => {
-        if (continueAnimation) rollProgress = setTimeout(continueAnim, rdChanges);
-        sequence = rollDice();
+      diceElements.dispose = () => {
+        if (stopTimeout) clearTimeout(stopTimeout);
+        view?.dispose();
       };
 
       // Insert the cube
