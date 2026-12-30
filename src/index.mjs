@@ -1,11 +1,11 @@
-import { createCanvasCube } from './canvas.mjs';
+import { canUseCanvas, createCanvasCube } from './canvas.mjs';
 import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
 import TinySimpleDice from './tiny-modules/libs/TinySimpleDice.mjs';
 import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
 
 /**
  * @typedef {Object} DiceOptions
- * @property {'css'|'canvas'} [renderer='css'] Built-in cube renderer.
+ * @property {'css'|'canvas'|'auto'} [renderer='auto'] Built-in cube renderer.
  * @property {number} [maxValue=0] Default inclusive maximum.
  * @property {boolean} [allowZero=false] Allow zero on rolls.
  */
@@ -86,8 +86,10 @@ class TinyDices {
   #elements = [];
 
   #defaults;
-  /** @type {'css'|'canvas'} */
-  #renderer = 'css';
+  /** @type {'css'|'canvas'|undefined} */
+  #automaticRenderer;
+  /** @type {'css'|'canvas'|'auto'} */
+  #renderer = 'auto';
 
   /** Built-in renderer for newly created dice. */
   get renderer() {
@@ -95,8 +97,16 @@ class TinyDices {
   }
 
   set renderer(value) {
-    if (value !== 'css' && value !== 'canvas') throw new TypeError('Expected css or canvas.');
+    if (value !== 'css' && value !== 'canvas' && value !== 'auto')
+      throw new TypeError('Expected css, canvas or auto.');
+    this.#automaticRenderer = undefined;
     this.#renderer = value;
+  }
+
+  /** Built-in renderer selected for the next die. @returns {'css'|'canvas'} */
+  get resolvedRenderer() {
+    if (this.#renderer !== 'auto') return this.#renderer;
+    return (this.#automaticRenderer ??= canUseCanvas() ? 'canvas' : 'css');
   }
 
   #cubeId = 0; // used for incremental z-index to avoid overlapping issues
@@ -177,7 +187,7 @@ class TinyDices {
       options = /** @type {DiceOptions} */ (diceBase);
     }
     const { maxValue = 0, allowZero = false } = options;
-    this.renderer = options.renderer ?? 'css';
+    this.renderer = options.renderer ?? this.#renderer;
     this.#defaults = new TinySimpleDice({ maxValue, allowZero });
 
     if (typeof createCubeScript === 'function') this.#createCube = createCubeScript;
@@ -831,9 +841,12 @@ class TinyDices {
       const rotY = 360 * (3 + this.#rollNumber(4, true));
       /** @type {number[]} */
       const sequence = [];
-      const view = this.renderer === 'canvas'
-        ? createCanvasCube(this, sequence, rotX, rotY, rollInfinity, container)
-        : null;
+      let view = null;
+      if (this.resolvedRenderer === 'canvas') {
+        view = createCanvasCube(this, sequence, rotX, rotY, rollInfinity, container);
+        // A real context can still fail to allocate after the capability probe.
+        if (!view) this.#automaticRenderer = 'css';
+      }
       const wrapper = view?.canvas ?? document.createElement('div');
       diceElements.wrapper = wrapper;
       if (view) {

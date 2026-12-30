@@ -49,7 +49,7 @@ let engines = {},
   timer,
   image = null;
 const records = [];
-const primary = () => engines[mode === 'canvas' ? 'canvas' : 'css'];
+const primary = () => engines[mode === 'both' ? 'css' : mode];
 const names = () => (mode === 'both' ? ['css', 'canvas'] : [mode]);
 function configure() {
   for (const d of Object.values(engines)) {
@@ -92,11 +92,12 @@ function destroy() {
 function create() {
   destroy();
   engines = {};
-  for (const renderer of ['css', 'canvas']) {
+  for (const renderer of ['css', 'canvas', 'auto']) {
     const d = new TinyDices($(renderer), undefined, { renderer });
     engines[renderer] = d;
   }
   $('launch').disabled = false;
+  updateAutoLabel();
   $('status').textContent = 'Ready to roll';
   configure();
   skin();
@@ -105,10 +106,17 @@ function json(data, show = true) {
   document.querySelector('pre').textContent = JSON.stringify(data, null, 2);
   if (show) tabs('reports', 'json');
 }
+function updateAutoLabel() {
+  if (mode === 'auto')
+    $('autoLabel').textContent =
+      engines.auto.resolvedRenderer === 'canvas' ? 'Auto · Canvas' : 'Auto · CSS 3D';
+}
 function snapshot() {
+  updateAutoLabel();
   json(
     {
       ...last,
+      selectedRenderers: names().map((name) => engines[name].resolvedRenderer),
       renderers: Object.fromEntries(
         active.map(({ name, dice }) => [
           name,
@@ -187,7 +195,8 @@ function selectMode(value) {
     b.classList.toggle('active', b.dataset.mode === mode);
     b.setAttribute('aria-pressed', b.dataset.mode === mode);
   }
-  for (const key of ['css', 'canvas']) $(key + 'Pane').hidden = !names().includes(key);
+  for (const key of ['css', 'canvas', 'auto']) $(key + 'Pane').hidden = !names().includes(key);
+  updateAutoLabel();
   if (!last || last.method === 'rollNumber') return;
   for (const { name } of active) if (!names().includes(name)) engines[name].clearDiceArea();
   active = names().map((name) => {
@@ -353,6 +362,7 @@ $('state').onclick = safe(() => {
   json(
     Object.values(engines).map((d) => ({
       renderer: d.renderer,
+      resolvedRenderer: d.resolvedRenderer,
       destroyed: d.destroyed,
       existsHtml: d.existsHtml(),
       maxValue: d.maxValue,

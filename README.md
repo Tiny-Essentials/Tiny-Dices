@@ -78,9 +78,30 @@ npm run build:essentials
     dice.roll([4, 8, 6], true, true); // Rolls d4, d8, and d6 from 0 with infinite spin ⚙️🎲
     ```
 
+### Automatic renderer selection
+
+```js
+const dice = new TinyDices(container);
+dice.roll('2d6');
+console.log(dice.renderer); // 'auto'
+console.log(dice.resolvedRenderer); // 'canvas' or 'css'
+```
+
+Automatic selection is the default. It checks for Canvas 2D, the required drawing and
+animation APIs, and a WebGL context without a major performance caveat.
+It rejects known software renderers and devices reporting fewer than two logical
+processors or less than 2 GB of memory. Missing hardware hints are ignored.
+This is a capability estimate. Browsers can hide hardware details, and a
+successful WebGL probe does not guarantee GPU acceleration for Canvas 2D.
+
+The first roll or read of `resolvedRenderer` caches the decision for the instance.
+If the browser cannot allocate a die's 2D context, auto falls back to CSS.
+Set `dice.renderer = 'auto'` again to repeat the check on the next use.
+Explicit `'css'` and `'canvas'` skip detection.
+
 ### Transparent 3D Canvas
 
-CSS is the default renderer. To draw one transparent canvas per die, load the usual
+To draw one transparent canvas per die, load the usual
 TinyDices stylesheet for layout and select the Canvas renderer.
 
 ```js
@@ -124,7 +145,8 @@ also use native layers. Removing the last die using a skin releases its decoder.
 ### Interactive test lab
 
 After building, run `npm run serve` and open [the test lab](http://127.0.0.1:8453/).
-Set `PORT` to change the port. Choose CSS, Canvas or **Compare** to see the same
+Set `PORT` to change the port. Choose **Auto** to see the detected renderer in the preview.
+Choose CSS, Canvas or **Compare** to see the same
 roll in both renderers. Secondary faces and rotation paths are randomized independently.
 Use **Roll** for expressions, lists and individual methods, **Appearance** for
 skins and images, and **API** for parser output, custom renderer checks and instance

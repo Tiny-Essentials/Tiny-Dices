@@ -552,7 +552,7 @@ pre {
   }
   .segment {
     display: grid;
-    grid-template-columns: 1fr 1fr 1.35fr;
+    grid-template-columns: 0.8fr 1fr 1fr 1.35fr;
     width: 100%;
   }
   .segment button {
@@ -727,5 +727,11 @@ pre {
   }
   .entry time {
     width: 100%;
+  }
+}
+
+@media (max-width: 390px) {
+  #modes svg {
+    display: none;
   }
 }

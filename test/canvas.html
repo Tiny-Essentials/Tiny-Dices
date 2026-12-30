@@ -156,11 +156,16 @@
           <div class="bar">
             <h2><i data-icon="box"></i>Preview</h2>
             <div id="modes" class="segment">
-              <button data-mode="css">CSS 3D</button><button data-mode="canvas">Canvas</button
+              <button data-mode="auto">Auto</button><button data-mode="css">CSS 3D</button
+              ><button data-mode="canvas">Canvas</button
               ><button class="active" data-mode="both"><i data-icon="split"></i>Compare</button>
             </div>
           </div>
           <div id="stage" class="dots">
+            <div class="pane" id="autoPane" hidden>
+              <small id="autoLabel">Auto</small>
+              <div id="auto"></div>
+            </div>
             <div class="pane" id="cssPane">
               <small>CSS 3D</small>
               <div id="css"></div>

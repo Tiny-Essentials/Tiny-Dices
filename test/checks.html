@@ -180,6 +180,7 @@
               <option value="">All modes</option>
               <option value="css">CSS 3D</option>
               <option value="canvas">Canvas</option>
+              <option value="auto">Auto</option>
               <option value="api">Headless</option>
             </select></label
           >
@@ -303,7 +304,7 @@
         aborted = false,
         report,
         rows = [];
-      const labels = { api: 'API', css: 'CSS 3D', canvas: 'Canvas' };
+      const labels = { auto: 'Auto', api: 'API', css: 'CSS 3D', canvas: 'Canvas' };
       async function execute(spec, seed, iterations) {
         const win = preview.contentWindow;
         const doc = win.document;
@@ -363,7 +364,7 @@
             renderer === 'api' ? undefined : doc.body.appendChild(doc.createElement('div'));
           const dice = new win.TinyDices(root, custom, {
             ...options,
-            renderer: renderer === 'api' ? 'css' : renderer,
+            renderer: renderer === 'api' ? undefined : renderer,
           });
           instances.push(dice);
           return dice;
@@ -444,7 +445,7 @@
         }
         for (const bad of [0, null, 'true', {}]) rejects(() => (d.allowZero = bad), 'TypeError');
         rejects(() => (d.renderer = 'webgl'), 'TypeError');
-        equal(d.renderer, 'css', 'Initial renderer');
+        equal(d.renderer, 'auto', 'Initial renderer');
         equal(d.rollNumber(-2), 0, 'Negative maximum passed to rollNumber');
         rejects(() => d.rollNumber(NaN));
         equal(d.roll(), [], 'No configuration');
@@ -1167,6 +1168,100 @@
         },
         'canvas',
       );
+      scenario(
+        rules,
+        'Automatic renderer on this device',
+        ({ make, check, equal, details }) => {
+          const dice = make('auto');
+          const [die] = dice.roll('d6');
+          die.stop();
+          const selected = dice.resolvedRenderer;
+          details.renderer = selected;
+          equal(dice.renderer, 'auto', 'Requested renderer');
+          check(['canvas', 'css'].includes(selected), 'Resolved renderer');
+          check(
+            dice.diceArea.querySelector(selected === 'canvas' ? 'canvas' : '.cube-wrapper'),
+            'Selected renderer mounted',
+          );
+          const previous = dice.diceArea.firstChild;
+          dice.renderer = selected === 'css' ? 'canvas' : 'css';
+          dice.rollDice(6).stop();
+          check(previous === dice.diceArea.firstChild, 'Existing dice remain mounted');
+        },
+        'auto',
+      );
+
+      // Override graphics and device hints only in the isolated test frame.
+      for (const [name, options, expected] of [
+        ['Minimum hardware', { cores: 2, memory: 2 }, 'canvas'],
+        ['WebGL 1 only', { webgl1: true }, 'canvas'],
+        ['One logical core', { cores: 1 }, 'css'],
+        ['Low memory', { memory: 1 }, 'css'],
+        ['Memory hint unavailable', { memory: undefined }, 'canvas'],
+        ['No WebGL', { blocked: true }, 'css'],
+        ['Software graphics', { software: true }, 'css'],
+        ['Blocked graphics APIs', { denied: true }, 'css'],
+        ['No Canvas 2D', { no2d: true }, 'css'],
+        ['Context allocation failure after probe', { allocation: true }, 'css'],
+      ]) {
+        scenario(
+          rules,
+          'Auto · ' + name,
+          ({ win, make, equal, check }) => {
+            const proto = win.HTMLCanvasElement.prototype;
+            const original = proto.getContext;
+            const nav = win.navigator;
+            const hints = { hardwareConcurrency: 4, deviceMemory: 4 };
+            if ('cores' in options) hints.hardwareConcurrency = options.cores;
+            if ('memory' in options) hints.deviceMemory = options.memory;
+            const descriptors = Object.getOwnPropertyDescriptors(nav);
+            let probes = 0,
+              releases = 0;
+            try {
+              for (const [key, value] of Object.entries(hints))
+                Object.defineProperty(nav, key, { configurable: true, value });
+              proto.getContext = function (type, settings) {
+                if (type === '2d') {
+                  if (options.no2d || (options.allocation && this.width > 1)) return null;
+                  return original.call(this, type, settings);
+                }
+                if (options.denied) throw new Error('Blocked by browser');
+                if (options.blocked || (options.webgl1 && type === 'webgl2')) return null;
+                if (!settings.failIfMajorPerformanceCaveat) return null;
+                probes++;
+                return {
+                  isContextLost: () => false,
+                  getParameter: () => (options.software ? 'SwiftShader' : 'Test GPU'),
+                  getExtension: (key) =>
+                    key === 'WEBGL_lose_context' ? { loseContext: () => releases++ } : null,
+                };
+              };
+              const d = make('auto');
+              d.roll('2d6').forEach((die) => die.stop());
+              equal(d.resolvedRenderer, expected, 'Capability decision');
+              equal(
+                d.diceArea.querySelectorAll(expected === 'canvas' ? 'canvas' : '.cube-wrapper')
+                  .length,
+                2,
+                'Rendered dice',
+              );
+              equal(releases, probes, 'Probe contexts released');
+              check(probes <= 1, 'Reuse decision for the second die');
+              d.renderer = 'css';
+              equal(d.resolvedRenderer, 'css', 'Explicit CSS');
+              d.renderer = 'canvas';
+              equal(d.resolvedRenderer, 'canvas', 'Explicit Canvas');
+            } finally {
+              proto.getContext = original;
+              for (const key of Object.keys(hints)) {
+                if (descriptors[key]) Object.defineProperty(nav, key, descriptors[key]);
+                else delete nav[key];
+              }
+            }
+          },
+          'auto',
+        );
+      }
       for (const group of new Set(tests.map((t) => t.group)))
         $('group').add(new Option(group, group));
       function filter() {

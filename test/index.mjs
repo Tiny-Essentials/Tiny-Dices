@@ -12,7 +12,20 @@ console.log(dice.rollDice(6));
 
 dice.destroy();
 
+const automatic = new TinyDices({ renderer: 'auto' });
+assert.equal(automatic.renderer, 'auto');
+assert.equal(automatic.resolvedRenderer, 'css');
+assert.equal(automatic.roll('2d6').length, 2);
+automatic.renderer = 'canvas';
+assert.equal(automatic.resolvedRenderer, 'canvas');
+automatic.renderer = 'auto';
+assert.equal(automatic.resolvedRenderer, 'css');
+
 const roller = new TinyDices();
+assert.equal(roller.renderer, 'auto');
+assert.equal(roller.resolvedRenderer, 'css');
+assert.equal(new TinyDices({ renderer: 'css' }).resolvedRenderer, 'css');
+assert.equal(new TinyDices({ renderer: 'canvas' }).resolvedRenderer, 'canvas');
 assert.deepEqual(roller.parseRollConfig('6,12,20'), [6, 12, 20]);
 assert.deepEqual(roller.parseRollConfig('6, 2D8, d20'), [6, 8, 8, 20]);
 assert.deepEqual(roller.parseExpression('2d6 + d4').perDieData, [6, 6, 4]);

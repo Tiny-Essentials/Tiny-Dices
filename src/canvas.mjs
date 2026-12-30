@@ -1,6 +1,49 @@
 import { outline } from './dieSurface.mjs';
 import { watchFaceImage } from './faceImage.mjs';
 
+/**
+ * WebGL is only a capability probe. Dice still draw into a transparent 2D context.
+ * @returns {boolean}
+ */
+export function canUseCanvas() {
+  try {
+    if (
+      typeof window === 'undefined' ||
+      typeof document === 'undefined' ||
+      typeof Path2D !== 'function' ||
+      typeof requestAnimationFrame !== 'function' ||
+      typeof cancelAnimationFrame !== 'function'
+    )
+      return false;
+    const { hardwareConcurrency, deviceMemory } =
+      /** @type {Navigator & {deviceMemory?: number}} */ (window.navigator);
+    if (hardwareConcurrency < 2 || (deviceMemory !== undefined && deviceMemory < 2)) return false;
+
+    const surface = document.createElement('canvas');
+    surface.width = surface.height = 1;
+    if (!surface.getContext('2d', { alpha: true })) return false;
+
+    const probe = document.createElement('canvas');
+    probe.width = probe.height = 1;
+    const options = { failIfMajorPerformanceCaveat: true, antialias: false };
+    const gl = probe.getContext('webgl2', options) || probe.getContext('webgl', options);
+    if (!gl || !('getParameter' in gl)) return false;
+    try {
+      if (gl.isContextLost()) return false;
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      const renderer = gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
+      return !/swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render|\bwarp\b/i.test(
+        renderer,
+      );
+    } finally {
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+  } catch {
+    // Browser settings can block graphics APIs or hardware hints.
+    return false;
+  }
+}
+
 /** @param {CanvasRenderingContext2D} ctx @param {string} color */
 function faceFill(ctx, color) {
   if (!color.startsWith('linear-gradient(')) return color;
@@ -47,8 +90,14 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite, container) 
   const size = 180;
   canvas.width = canvas.height = Math.ceil(size * (window.devicePixelRatio || 1));
   canvas.style.cssText = `position:relative;z-index:1;display:block;width:${size}px;height:${size}px;margin:${(100 - size) / 2}px;background:transparent`;
-  const context = canvas.getContext('2d', { alpha: true });
-  if (!context) throw new Error('Canvas 2D is unavailable.');
+  let context;
+  try {
+    context = canvas.getContext('2d', { alpha: true });
+    if (!context) throw new Error('Canvas 2D is unavailable.');
+  } catch (error) {
+    if (dice.renderer === 'auto') return null;
+    throw error;
+  }
   const ctx = context;
   const scale = canvas.width / size;
   ctx.setTransform(scale, 0, 0, scale, canvas.width / 2, canvas.height / 2);
