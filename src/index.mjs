@@ -25,6 +25,7 @@ import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
 
 /**
  * @typedef {Object} DiceElement
+ * @property {{max: number, sequence: number[]}} [roll] Built-in face values in display order.
  * @property {() => void} [updateSkin]
  * @property {() => import('./canvas.mjs').CanvasMotion | undefined} [motion]
  * @property {() => void} [dispose]
@@ -814,7 +815,7 @@ class TinyDices {
    * @returns {T}
    */
   replaceDice(render) {
-    if (!this.#elements.some(element => element.motion)) {
+    if (!this.#elements.some((element) => element.roll)) {
       this.clearDiceArea();
       return render();
     }
@@ -871,11 +872,15 @@ class TinyDices {
 
       const rotX = 360 * (3 + this.#rollNumber(4, true));
       const rotY = 360 * (3 + this.#rollNumber(4, true));
-      /** @type {number[]} */
-      const sequence = [];
+      const previous = this.#previous[this.#elements.length];
+      const prior = previous?.roll;
+      // Keep returned arrays independent, including when the next result repeats.
+      const sequence = prior?.max === max ? prior.sequence.slice() : [];
+      const reuseFaces = sequence.length === 6;
+      diceElements.roll = { max, sequence };
       let view = null;
       if (this.resolvedRenderer === 'canvas') {
-        const motion = this.#previous[this.#elements.length]?.motion?.();
+        const motion = previous?.motion?.();
         view = createCanvasCube(this, sequence, rotX, rotY, rollInfinity, container, motion);
         // A real context can still fail to allocate after the capability probe.
         if (!view) this.#automaticRenderer = 'css';
@@ -896,87 +901,114 @@ class TinyDices {
         wrapper.style.setProperty('--rotY', `${rotY}deg`);
       }
 
-      /**
-       *  Create the cube
-       * @param {boolean} [isFinal=false]
-       */
-      const rollDice = (isFinal = false) => {
-        sequence.length = 0;
-        const countSeq = new Set();
-        const min = !canZero ? 0 : -1;
-
-        for (let i = 1; i <= 6; i++) {
-          // Ignored results
-          if (i !== 1 || !isFinal) {
-            let roll;
-            // Normal max
-            if (max > min) {
-              let extraValue = min;
-              let usingExtra = false;
-              do {
-                roll = !usingExtra ? this.#rollNumber(max, canZero) : extraValue;
-                if (usingExtra || sequence.length >= max) {
-                  if (extraValue >= max) {
-                    extraValue = min;
-                    countSeq.clear();
-                  }
-                  extraValue++;
-                  usingExtra = true;
-                }
-              } while (countSeq.has(roll));
-            }
-            // 0 or negative max
-            else roll = max;
-
-            // Insert sequence
-            if (roll < 1) roll = 0;
-            sequence.push(roll);
-            countSeq.add(roll);
-          }
-          // The result!
-          else {
-            sequence.push(result);
-            countSeq.add(result);
-          }
-        }
-        if (view) view.render();
+      let revealed = false;
+      const renderFaces = () => {
+        if (view) view.render(revealed);
         else {
-          wrapper.textContent = '';
-          diceElements.faces = sequence.map((value, index) => {
-            const face = document.createElement('div');
-            face.className = `face face${index + 1}`;
-            this.#updateDiceFaceSkin(face);
+          sequence.forEach((value, index) => {
+            let face = diceElements.faces[index];
+            if (!face) {
+              face = document.createElement('div');
+              face.className = `face face${index + 1}`;
+              this.#updateDiceFaceSkin(face);
+              wrapper.appendChild(face);
+              diceElements.faces.push(face);
+            }
             face.textContent = String(value);
-            wrapper.appendChild(face);
-            return face;
           });
         }
         return sequence;
       };
 
-      rollDice();
+      const randomizeFaces = (withResult = false) => {
+        sequence.length = 0;
+        const countSeq = new Set();
+        const min = !canZero ? 0 : -1;
+
+        if (withResult) {
+          sequence.push(result);
+          countSeq.add(result);
+        }
+        while (sequence.length < 6) {
+          let roll;
+          // Normal max
+          if (max > min) {
+            let extraValue = min;
+            let usingExtra = false;
+            do {
+              roll = !usingExtra ? this.#rollNumber(max, canZero) : extraValue;
+              if (usingExtra || sequence.length >= max) {
+                if (extraValue >= max) {
+                  extraValue = min;
+                  countSeq.clear();
+                }
+                extraValue++;
+                usingExtra = true;
+              }
+            } while (countSeq.has(roll));
+          }
+          // 0 or negative max
+          else roll = max;
+
+          // Insert sequence
+          if (roll < 1) roll = 0;
+          sequence.push(roll);
+          countSeq.add(roll);
+        }
+        if (!revealed && sequence[0] === result) {
+          const other = sequence.findIndex((value) => value !== result);
+          if (other > 0) [sequence[0], sequence[other]] = [sequence[other], sequence[0]];
+        }
+        return renderFaces();
+      };
+
+      if (reuseFaces) renderFaces();
+      else randomizeFaces();
+      /** @type {NodeJS.Timeout|null} */
+      let peakTimeout = null;
       /** @type {NodeJS.Timeout|null} */
       let stopTimeout = null;
+      const cancelTimers = () => {
+        if (peakTimeout !== null) clearTimeout(peakTimeout);
+        if (stopTimeout !== null) clearTimeout(stopTimeout);
+        peakTimeout = stopTimeout = null;
+      };
+      const reveal = () => {
+        const refresh = reuseFaces && !revealed;
+        revealed = true;
+        if (refresh) {
+          // Update all six markings together, once, at peak speed.
+          randomizeFaces(true);
+        } else if (sequence[0] !== result) {
+          const index = sequence.indexOf(result);
+          if (index > 0) sequence[index] = sequence[0];
+          sequence[0] = result;
+          renderFaces();
+        }
+      };
       const stop = () => {
-        if (stopTimeout) clearTimeout(stopTimeout);
+        cancelTimers();
+        reveal();
         if (view) view.stop();
         else {
           wrapper.classList.remove('spin-infinite');
           wrapper.style.animation = 'none';
           wrapper.classList.add('stopped');
         }
-        rollDice(true);
       };
-      if (!rollInfinity) stopTimeout = setTimeout(stop, this.#stopTime);
+      if (!rollInfinity) {
+        peakTimeout = setTimeout(reveal, view?.peakDelay ?? this.#stopTime / 2);
+        stopTimeout = setTimeout(stop, this.#stopTime);
+      }
       diceElements.dispose = () => {
-        if (stopTimeout) clearTimeout(stopTimeout);
+        cancelTimers();
         view?.dispose();
       };
 
       // Insert the cube
       container.appendChild(wrapper);
       this.#addElement(diceElements);
-      return { cube: container, sequence, stop, reRollDice: rollDice, stopTimeout };
+      return { cube: container, sequence, stop, reRollDice: () => randomizeFaces(), stopTimeout };
     };
   }
 

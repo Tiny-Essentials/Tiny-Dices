@@ -46,6 +46,7 @@ let engines = {},
   mode = 'both',
   active = [],
   last = null,
+  pending = false,
   timer,
   image = null;
 const records = [];
@@ -76,6 +77,7 @@ function clear() {
   for (const d of Object.values(engines)) d.clearDiceArea();
   active = [];
   last = null;
+  pending = false;
   $('target').length = 1;
   $('status').textContent = 'Waiting for a roll';
   $('error').textContent = '';
@@ -113,6 +115,10 @@ function updateAutoLabel() {
 }
 function snapshot() {
   updateAutoLabel();
+  if (pending) {
+    json({ input: last.input, method: last.method, status: 'Rolling' }, false);
+    return;
+  }
   json(
     {
       ...last,
@@ -152,8 +158,6 @@ function summary() {
   chips.className = 'chips';
   last.values.forEach((v, i) => chips.append(el('span', 'd' + last.sides[i] + '  ·  ' + v)));
   $('result').replaceChildren(box, chips, calc);
-  tabs('reports', 'result');
-  snapshot();
 }
 function history() {
   $('count').textContent = records.length;
@@ -178,6 +182,13 @@ function history() {
 function finish(manual) {
   clearTimeout(timer);
   if (manual) for (const { dice } of active) for (const d of dice) d.stop();
+  if (pending) {
+    pending = false;
+    records.unshift(last);
+    records.length = Math.min(records.length, 50);
+    summary();
+    history();
+  }
   $('stop').disabled = true;
   $('status').textContent = active.length === 2 ? 'Same roll in both modes' : 'Roll complete';
   snapshot();
@@ -299,10 +310,10 @@ function launch(preview = false) {
     if (mode === 'both') active.push(engines.canvas.replaceDice(() => mirror('canvas')));
     sides.forEach((max, i) => $('target').add(new Option('Die ' + (i + 1) + ' · d' + max, i)));
   }
-  records.unshift(last);
-  records.length = Math.min(records.length, 50);
-  summary();
-  history();
+  pending = true;
+  $('result').replaceChildren(el('p', infinite ? 'Stop the dice to see the result.' : 'Rolling…'));
+  tabs('reports', 'result');
+  snapshot();
   $('status').textContent = infinite ? 'Infinite spin' : 'Rolling…';
   $('stop').disabled = false;
   if (!dice.length) {

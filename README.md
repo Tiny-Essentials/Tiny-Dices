@@ -120,6 +120,23 @@ face shows the result when the die stops. Use `updateDicesSkin()` after changing
 colors, gradients, borders or face images. Canvas approximates CSS borders and gradients.
 Use `clearDiceArea()` or `destroy()` to cancel active animations.
 
+### When the result appears
+
+When a replacement die has the same number of sides as the previous die at that
+position, CSS and Canvas keep all six face values until peak speed. At that
+point the front shows the new result and the other five faces are randomized.
+This also applies to consecutive rolls of the same result. Clearing the area
+discards the previous faces.
+
+The built-in CSS and Canvas renderers set the winning face near peak rotation
+speed, halfway through a normal roll. A restarted Canvas roll uses the peak of
+its adjusted motion. The faces stay fixed through deceleration. Stopping early
+reveals the result immediately. Infinite spins wait for `stop()`.
+
+The playground displays the total, history entry and roll JSON after the spin
+ends. This is a visual effect. The API still returns the result synchronously,
+so client code can read it before the animation ends.
+
 ### Restarting a Canvas roll
 
 Call `roll()` or `rollExpression()` again while the dice spin. Each replacement

@@ -737,6 +737,78 @@
             }
           }
         });
+        add(motion, 'Winning face settles at peak speed, before the roll stops', (ctx) => {
+          const { win, make, equal, check } = ctx;
+          const d = make();
+          d.stopTime = 800;
+          const originalSet = win.setTimeout;
+          const originalClear = win.clearTimeout;
+          const timers = new Map();
+          let id = 0;
+          win.setTimeout = (fn, delay) => {
+            timers.set(++id, { fn, delay });
+            return id;
+          };
+          win.clearTimeout = (key) => timers.delete(key);
+          try {
+            const die = d.insertDiceElement(4, 6, false, false);
+            const face = () =>
+              mode === 'css'
+                ? d.diceArea.querySelector('.face1').textContent
+                : d.diceArea.querySelector('canvas').getAttribute('aria-label');
+            check(face() !== '4', 'Front starts with a placeholder');
+            const peak = [...timers.values()].find((timer) => timer.delay === 400);
+            check(peak, 'Peak scheduled halfway through the roll');
+            peak.fn();
+            equal(face(), '4', 'Winning number visible during deceleration');
+            equal(new Set(die.sequence).size, 6, 'Unique d6 faces preserved');
+            const settled = die.sequence.slice();
+            timers.get(die.stopTimeout).fn();
+            equal(die.sequence, settled, 'No face changes on stop');
+            equal(timers.size, 0, 'Completed timers released');
+            // A matching replacement keeps all six faces until the peak,
+            // even when the new result equals the previous front.
+            const repeated = d.replaceDice(() => d.insertDiceElement(4, 6, false, false));
+            equal(repeated.sequence, settled, 'Previous faces kept on a repeated result');
+            check(repeated.sequence !== die.sequence, 'Independent roll snapshots');
+            const random = win.Math.random;
+            const draws = [1, 2, 3, 5, 6].map((n) => (n - 0.5) / 6);
+            try {
+              win.Math.random = () => draws.shift() ?? random();
+              [...timers.values()].find((timer) => timer.delay === 400).fn();
+              equal(draws.length, 0, 'Five new side values drawn at peak speed');
+              equal(repeated.sequence, [4, 1, 2, 3, 5, 6], 'All six faces updated together');
+            } finally {
+              win.Math.random = random;
+            }
+            repeated.stop();
+            equal(repeated.sequence, [4, 1, 2, 3, 5, 6], 'No second shuffle at stop');
+            equal(die.sequence, settled, 'Original roll unchanged');
+            const [restarted] = d.roll('d6', false, true);
+            equal(restarted.sequence, repeated.sequence, 'Infinite spin keeps previous faces');
+            const mixed = d.rollExpression('d6 + d1');
+            equal(mixed.dice[0].sequence, repeated.sequence, 'Interrupted spin retains all faces');
+            equal(mixed.dice[1].sequence, [1, 1, 1, 1, 1, 1], 'New die has its own faces');
+            const different = d.roll('d1,d6');
+            equal(different[0].sequence, [1, 1, 1, 1, 1, 1], 'Changed size starts fresh');
+            equal(new Set(different[1].sequence).size, 6, 'No reuse across positions');
+            d.clearDiceArea();
+            const early = d.rollDice(20);
+            early.stop();
+            equal(early.sequence[0], early.result, 'Early stop reveals the result');
+            equal(timers.size, 0, 'Early stop cancels the pending reveal');
+            const [infinite] = d.roll('d20', false, true);
+            equal(timers.size, 0, 'No scheduled reveal for infinite rotation');
+            infinite.stop();
+            equal(infinite.sequence[0], infinite.result, 'Infinite roll reveals on stop');
+            d.roll('2d6');
+            d.clearDiceArea();
+            equal(timers.size, 0, 'No pending reveals after cleanup');
+          } finally {
+            win.setTimeout = originalSet;
+            win.clearTimeout = originalClear;
+          }
+        });
         add(motion, 'Infinite spin, manual stop and front alignment', async (ctx) => {
           const { make, check, equal } = ctx;
           const d = make();

@@ -163,6 +163,21 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite, container, 
   const start = previous ? Math.max(previous.time, now - 32) : now;
   const spinX = spinAxis(rotX, duration, infinite, previous?.x);
   const spinY = spinAxis(rotY, duration, infinite, previous?.y);
+  // A fresh cosine spin peaks halfway through. On a restart, both
+  // axes are braking after the blend, so only sample that short interval.
+  let peakDelay = duration / 2;
+  if (previous && !infinite) {
+    const blendEnd = Math.min(180, duration / 3);
+    let peakSpeed = -1;
+    for (let i = 0; i <= 24; i++) {
+      const elapsed = (i * blendEnd) / 24;
+      const speed = Math.hypot(spinX(elapsed).speed, spinY(elapsed).speed);
+      if (speed > peakSpeed) {
+        peakSpeed = speed;
+        peakDelay = Math.max(0, elapsed - (now - start));
+      }
+    }
+  }
   let time = start;
   let axisX = spinX(0);
   let axisY = spinY(0);
@@ -317,12 +332,18 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite, container, 
   frame = requestAnimationFrame(animate);
   return {
     canvas,
+    peakDelay,
     updateSkin,
-    render() {
+    render(revealed = false) {
+      // The peak replaces even the labels carried over from an interrupted spin.
+      if (revealed) labels.length = 0;
       canvas.setAttribute('aria-label', String(values[0]));
       draw();
     },
-    stop,
+    stop() {
+      stop();
+      draw();
+    },
     motion() {
       if (disposed || !spinning) return;
       return { x: axisX, y: axisY, time, labels: values.map((value, i) => labels[i] ?? value) };
