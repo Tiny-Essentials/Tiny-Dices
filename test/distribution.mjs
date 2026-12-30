@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile, access } from 'node:fs/promises';
+import { readFile, readdir, access } from 'node:fs/promises';
 import TinyDices from '../dist/index.mjs';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
@@ -25,6 +25,29 @@ assert.deepEqual(api.options.map((option) => option.name).sort(), [
   'maxValue',
   'renderer',
 ]);
+// Keep the English guides discoverable as the public surface changes.
+const guides = await readdir(new URL('../docs/', import.meta.url));
+const pages = await Promise.all(
+  guides.filter((name) => name.endsWith('.md')).map((name) => read('../docs/' + name)),
+);
+const documented = new Set(pages.join('\n').match(/\w+/g));
+for (const name of members) assert.ok(documented.has(name), 'Undocumented member ' + name);
+const index = await read('../docs/README.md');
+for (const { name } of api.options)
+  assert.ok(index.includes('| `' + name + '` |'), 'Missing constructor option ' + name);
+const rendering = await read('../docs/rendering.md');
+for (const [pack, sizes] of Object.entries(api.canvasModelPacks)) {
+  const row = '| `' + pack + '` | ';
+  assert.ok(
+    rendering.includes(
+      row +
+        (pack === 'all' ? 'All ' + sizes.length : sizes.join(', ')) +
+        (pack === 'all' ? ' ' : ' |'),
+    ),
+    'Model pack mismatch ' + pack,
+  );
+}
+
 const dist = new URL('../dist/', import.meta.url);
 const paths = new Set(Object.values(api.entrypoints));
 for (const file of ['AGENTS.md', 'README.md', 'llms.txt']) {

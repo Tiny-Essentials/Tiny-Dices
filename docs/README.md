@@ -59,3 +59,7 @@ accepts a [custom renderer](dev.md#custom-renderer-contract).
 | `canvasInteraction` | `true` | Drag a stopped Canvas die to inspect other faces |
 | `canvasSpin` | Random axis rates, 1× speed, 180 ms transition | Configure infinite Canvas spins |
 | `autoResizeImages` | `true` | Prepare oversized skin textures at upload |
+
+These options are also instance properties. Set `dice.stopTime` and the
+[skin properties](custom.md) on the instance after construction. For the
+source layout and generated entry points, see the [module map](dev.md#module-map).

@@ -58,11 +58,11 @@ const dice = new TinyDices(container, undefined, {
   renderer: 'canvas',
   canvasModels: packs.regular,
 });
-dice.roll(packs.regular);
+dice.roll([...packs.regular]);
 dice.canvasModels = [...packs.coin, ...packs.prisms];
 dice.roll('d2,d3,d5,d7,d9');
 dice.canvasModels = packs.all;
-dice.roll(packs.all);
+dice.roll([...packs.all]);
 ```
 
 The geometry is visual. TinySimpleDice determines the result. Canvas does
@@ -78,7 +78,8 @@ const dice = new TinyDices(container, undefined, {
 dice.roll('d6,d8,d10,d100'); // D8, D8, D12, D20
 ```
 
-Omit `6` from `canvasModels` to exclude the cube, even for d6 and smaller dice.
+The setter removes duplicates and stores a frozen array in ascending order.
+Unsupported sizes throw a TypeError. Omit `6` from `canvasModels` to exclude the cube, even for d6 and smaller dice.
 Canvas picks the smallest allowed model that fits, or the
 largest allowed model when none fits. Omit `canvasModels` or set it to
 `undefined` to allow all 18 models. Set `dice.canvasModels = []` or

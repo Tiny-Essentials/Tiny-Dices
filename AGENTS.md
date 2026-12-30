@@ -9,13 +9,16 @@ Follow [SECURITY.md](SECURITY.md) for private vulnerability reporting. Keep this
 
 ## Find the code
 
+See the [module map](docs/dev.md#module-map) for the generated vendor paths
+and their roles in parsing, validation and rendering.
+
 | Task | Start here | Related checks |
 | --- | --- | --- |
 | Options, parsing, results, skins and lifecycle | `src/index.mjs` | `test/index.mjs` |
 | Canvas capability probe, projection, motion and labels | `src/canvas.mjs` | `test/checks.html` |
 | Model packs, face geometry and rounded cube outline | `src/dieModels.mjs`, `src/dieSurface.mjs` | `test/models.mjs` |
 | Animated images and resource cleanup | `src/faceImage.mjs` | `test/checks.html` |
-| CSS-only cube layout and animation | `src/index.scss` | `test/checks.html` |
+| Shared layout and CSS cube animation | `src/index.scss` | `test/checks.html` |
 | Browser playground | `test/canvas.html`, `test/lab.mjs`, `test/lab.css` | `test/server.mjs` |
 | Module formats and browser global | `package.json`, `tsconfig.json`, `rollup.config.mjs`, `src/build.mjs`, `webpack.config.mjs` | `test/index.cjs`, `test/index.js` |
 | Distribution guides and API index | `scripts/build-docs.mjs`, `docs/runtime.md` | `test/distribution.mjs` |

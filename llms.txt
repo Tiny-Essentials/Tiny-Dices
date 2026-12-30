@@ -8,6 +8,7 @@
 - [Contributor guide](AGENTS.md) — source map, build commands and behavioral constraints
 - [Project overview](README.md) — installation and first roll
 - [Documentation index](docs/README.md) — API guides, examples and development
+- [Source module map](docs/dev.md#module-map) — module responsibilities and generated dependencies
 - [Integration guide](docs/runtime.md) — runtime behavior and API choices
 - [Package metadata](package.json) — version, exports, license and scripts
 - [Public implementation](https://github.com/Tiny-Essentials/Tiny-Dices/blob/main/src/index.mjs) — TinyDices class and JSDoc
@@ -15,5 +16,5 @@
 
 ## Distribution
 
-The build creates a separate llms.txt, README.md and api.json inside dist.
+The build creates a separate AGENTS.md, llms.txt, README.md and api.json inside dist.
 Those files describe the exact build using paths relative to the deployed directory.

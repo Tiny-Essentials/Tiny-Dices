@@ -31,7 +31,9 @@ dice.roll([4, 8, 6], true); // Include zero on this roll
 - `result` is available synchronously. A text die also exposes its `index`.
 - `sequence` holds display values in face order. After stopping, the front
   face shows `sequence[0]`. Headless dice have an empty sequence.
-- `reRollDice()` shuffles display values. Call a roll method for a new outcome.
+- `reRollDice()` shuffles display values without changing `result`. Calling
+  it after a stop can change the front label. Call `stop()` again to restore
+  the result, or use a roll method to sample a new outcome.
 - `stop()` reveals the result and ends the spin. `stopTimeout` is null for
   infinite spins. See [animation controls](animation.md) for the optional
   Canvas `spin` controller.
@@ -56,6 +58,15 @@ The second constructor argument still accepts a custom cube renderer.
 Defaults are 0 and false. With a zero maximum, `rollNumber()` returns 0 and
 `roll()` without input clears the area. Explicit sizes and zero flags override
 the defaults for that call only.
+
+## Size lists
+
+`parseRollConfig([6, 8])` returns the supplied array. A plain list such as
+`'6,8,20'` is split on commas and parsed with base-10 `parseInt`. Invalid or
+negative entries become `-1`. Empty input gives an empty array. When the input
+contains dice notation, standalone numeric entries are treated as die sizes
+and the expression parser expands the list. Its 1,000-die limit applies to
+notation. Validate raw arrays and plain lists separately when accepting user input.
 
 ## Dice expressions
 
@@ -97,7 +108,7 @@ dice.replaceDice(() => dice.rollText(encounters));
 ```
 
 Labels must be non-empty strings. Short labels work best on small faces.
-The number of entries selects the Canvas model. CSS uses six visible labels.
+The number of entries selects the Canvas model. CSS assigns labels to six cube faces.
 The selected slot always comes from the full list, regardless of the model
 or `allowZero`. Pass a zero-based third argument to replay a specific slot,
 for example `dice.rollText(encounters, false, 5)` for Ambush.

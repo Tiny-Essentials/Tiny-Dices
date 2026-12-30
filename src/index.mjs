@@ -13,7 +13,7 @@ import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
  * @property {import('./canvas.mjs').CanvasSpinOptions} [canvasSpin] Defaults for new infinite Canvas rolls.
  * @property {boolean} [canvasInteraction=true] Drag settled Canvas dice to inspect other faces.
  * @property {boolean} [canvasPolyhedra=true] Select from the allowed Canvas models.
- * @property {readonly CanvasModel[]} [canvasModels] Allowed polyhedra, defaulting to all.
+ * @property {readonly CanvasModel[]} [canvasModels] Allowed model sizes, including the cube. Defaults to all.
  * @property {number} [maxValue=0] Default inclusive maximum.
  * @property {boolean} [allowZero=false] Allow zero on rolls.
  */
@@ -22,14 +22,17 @@ import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
  * @typedef {Object} PreDiceResult
  * @property {import('./canvas.mjs').CanvasSpin} [spin] Available on infinite Canvas rolls.
  * @property {number[]} sequence The sequence of values shown on each face.
- * @property {() => number[]} reRollDice Function that re-rolls the dice and returns the new sequence.
+ * @property {() => number[]} reRollDice Shuffle display values while retaining the sampled result.
  * @property {() => void} stop Function that stops the dice rolling.
- * @property {NodeJS.Timeout|null} stopTimeout Reference to the timeout controlling the dice stop, or null if not set.
+ * @property {ReturnType<typeof setTimeout>|null} stopTimeout Reference to the timeout controlling the dice stop, or null if not set.
  */
 
 /**
  * The final dice result.
  * @typedef {PreDiceResult & { result: number }} DiceResult
+ * @typedef {Pick<PreDiceResult, 'stop' | 'stopTimeout' | 'spin'> & {
+ *   result: string, index: number, readonly sequence: string[], reRollDice: () => string[]
+ * }} TextDiceResult
  */
 
 /**
@@ -49,8 +52,8 @@ import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
  * @property {import('./canvas.mjs').CanvasSpin} [spin]
  * @property {HTMLDivElement} cube - The DOM element representing the cube container.
  * @property {number[]} sequence - The final sequence of values shown on each face.
- * @property {() => number[]} reRollDice - Function that re-rolls the dice and returns the new sequence.
- * @property {NodeJS.Timeout|null} stopTimeout - stopTimeout Reference to the timeout controlling the cube stop, or null if not set.
+ * @property {() => number[]} reRollDice - Shuffle display values while retaining the sampled result.
+ * @property {ReturnType<typeof setTimeout>|null} stopTimeout - Reference to the timeout controlling the cube stop, or null if not set.
  * @property {() => void} stop - Function that stops the cube rolling.
  */
 
@@ -70,32 +73,16 @@ function copyLabels(labels) {
  * Created by: Yasmin Seidel (JasminDreasond)
  * Co-developed with: ChatGPT (OpenAI) as coding assistant
  *
- * Features:
- * - Roll any number of dice
- * - Supports custom max values per die
- * - Optional spinning animation (infinite or ending)
- * - Dynamic cube generation and animation
- * - Option to include zero in rolls (canZero)
+ * Roll numeric or text outcomes with or without a DOM. The built-in
+ * renderers use CSS cubes or transparent Canvas models.
  *
- * Usage:
- * const container = document.getElementById('myDice');
- * const dice = new TinyDices(container);
- *
- * dice.roll('7,7,7');                    // Rolls 3d7
- * dice.rollExpression('2d6 + 3');      // Returns dice, final and steps
- * dice.roll('6,12,20');                 // Rolls d6, d12, and d20
- * dice.roll([10, 10], false, true);     // Rolls 2d10 with infinite spin
- * dice.roll([10, 10], true);            // Rolls 2d10 starting from 0
- * dice.roll([4, 8, 6], true, true);     // Rolls d4, d8, and d6 from 0 with infinite spin
- *
- * Customization:
- * dice.setBgSkin('gray');                // Sets background skin to gray
- * dice.setTextSkin('red');               // Sets text skin to red
- * dice.setBorderSkin('2px solid black'); // Sets border skin to black
- *
- * dice.getBgSkin();                       // Gets current or default background skin
- * dice.getTextSkin();                     // Gets current or default text skin
- * dice.getBorderSkin();                   // Gets current or default border skin
+ * @example
+ * const dice = new TinyDices(document.getElementById('myDice'));
+ * dice.bgSkin = 'gray';
+ * dice.textSkin = 'red';
+ * dice.borderSkin = '2px solid black';
+ * const { dice: rolls, final } = dice.rollExpression('2d6 + 3');
+ * console.log(rolls.map(die => die.result), final);
  */
 class TinyDices {
   /** Read-only model lists for the canvasModels option. */
@@ -131,6 +118,7 @@ class TinyDices {
     return this.#bgImgReady;
   }
 
+  /** Prepare oversized face images at upload for both renderers. */
   get autoResizeImages() {
     return this.#autoResizeImages;
   }
@@ -143,6 +131,7 @@ class TinyDices {
 
   #canvasSpin = spinOptions({});
 
+  /** Defaults for future infinite Canvas spins. @returns {ReturnType<typeof spinOptions>} */
   get canvasSpin() {
     return this.#canvasSpin;
   }
@@ -154,6 +143,7 @@ class TinyDices {
 
   #canvasInteraction = true;
 
+  /** Allow dragging settled Canvas dice to inspect their faces. */
   get canvasInteraction() {
     return this.#canvasInteraction;
   }
@@ -168,6 +158,7 @@ class TinyDices {
   /** @type {readonly CanvasModel[]} */
   #canvasModels = models;
 
+  /** Sorted, deduplicated model sizes. @returns {readonly CanvasModel[]} */
   get canvasModels() {
     return this.#canvasModels;
   }
@@ -226,59 +217,20 @@ class TinyDices {
   /** @type {string|null} */ #borderSkin = null;
 
   /** @type {HTMLElement|null} */ #diceBase = null;
-  /** @type {HTMLElement|null} */ diceArea = null;
-  /** @type {HTMLElement|null} */ container = null;
+  /** Generated dice area, null without a host. @type {HTMLElement|null} */ diceArea = null;
+  /** Optional additional element emptied by destroy(). @type {HTMLElement|null} */ container = null;
 
-  /**
-   * Creates a cube DOM element with animated faces and randomized values.
-   *
-   * @param {number} result - The main value to appear on the front face.
-   * @param {number} max - The maximum possible value for the die.
-   * @param {boolean} [rollInfinity=false] - If true, the cube will spin infinitely.
-   * @returns {CubeResult} - The cube element and an array of all face values.
-   */
+  /** Built-in or custom renderer selected by the constructor. */
   #createCube;
 
   /**
-   * Creates a new TinyDices instance attached to a specified HTML element.
-   *
-   * @param {HTMLElement|DiceOptions|null} [diceBase] - Container or options for headless use.
-   * @param {(result: number, max: number, canZero?: boolean, rollInfinity?: boolean, labels?: readonly string[]) => CubeResult} [createCubeScript=null]
-   *        - Optional function to override the internal cube creation logic.
-   *          If provided, it will be used instead of the built-in method.
-   *
-   *          The function should accept the following parameters:
-   *            - result {number} - The main value to appear on the front face of the die.
-   *            - max {number} - The maximum value allowed for a face of the die.
-   *            - canZero {boolean} [optional] - If true, faces can include the number 0.
-   *            - rollInfinity {boolean} [optional] - If true, the die spins infinitely.
-   *
-   *          And return:
-   *            - {HTMLElement} cube - The DOM element representing the dice cube.
-   *            - {number[]} sequence - An array containing all the face values of the die.
-   *
-   *
-   * @param {DiceOptions} [options] - Defaults when using a container or custom renderer.
-   *
-   * When implementing a custom dice creation logic, you can use the following internal methods:
-   *
-   * @function tinyDice.addElement
-   * Adds a structured dice object to the internal list for tracking and future cleanup.
-   * This method expects an object with `faces`, `container`, and `wrapper` properties.
-   *
-   * @function tinyDice.rollNumber(max: number, canZero: boolean): number
-   * Generates a random number based on the maximum value and zero allowance.
-   * Useful when assigning values to non-front faces of the die.
-   *
-   * @function tinyDice.updateDiceFaceSkin(face: HTMLElement): void
-   * Applies the dice face style or skin to a given face element.
-   * This is usually a visual effect or texture that the user can define.
-   *
-   * @function tinyDice.addCubeId(): number
-   * Returns a unique identifier for each die. This value is typically used to set the `z-index`
-   * of the container, so that new dice appear above older ones.
-   *
-   *
+   * Create a headless roller or attach a dice area to an HTML element.
+   * @param {HTMLElement|DiceOptions|null} [diceBase] Container or options for headless use.
+   * @param {(result: number, max: number, canZero?: boolean, rollInfinity?: boolean, labels?: readonly string[]) => CubeResult} [createCubeScript]
+   * Optional synchronous renderer. Return a div, numeric sequence, stop and
+   * reRollDice callbacks and a stopTimeout handle or null. Text rolls pass
+   * one-based slots and the original labels as the fifth argument.
+   * @param {DiceOptions} [options] Defaults when using a container or custom renderer.
    */
   constructor(diceBase, createCubeScript, options = {}) {
     const hasContainer = typeof HTMLElement !== 'undefined' && diceBase instanceof HTMLElement;
@@ -318,13 +270,7 @@ class TinyDices {
       : false;
   }
 
-  /**
-   * Checks if the internal HTML structure (dice base container) still exists in the DOM.
-   *
-   * Useful to verify if the TinyDices component is still rendered and operational.
-   *
-   * @returns {boolean} - Returns `true` if the HTML elements exist, otherwise `false`.
-   */
+  /** Whether the instance holds an HTML host, including a detached element. */
   existsHtml() {
     return this.#existsHtml();
   }
@@ -526,36 +472,21 @@ class TinyDices {
     this.#defaults.allowZero = value;
   }
 
-  /**
-   * Sets the random changer amount.
-   * @param {number} value Stop time value.
-   * @returns {void}
-   */
+  /** Legacy setting. Stored for compatibility and unused by the built-in renderers. */
   set rdChangerAmount(value) {
     this.#rdChangerAmount = value;
   }
 
-  /**
-   * Gets the current random changer amount.
-   * @returns {number} Random changer amountvalue.
-   */
   get rdChangerAmount() {
     return this.#rdChangerAmount;
   }
 
-  /**
-   * Gets the current stop time.
-   * @returns {number} Stop time value.
-   */
+  /** Duration of new finite rolls in milliseconds. Defaults to 2000. */
   get stopTime() {
     return this.#stopTime;
   }
 
-  /**
-   * Sets the stop time.
-   * @param {number} value Stop time value.
-   * @returns {void}
-   */
+  /** @param {number} value Duration in milliseconds. */
   set stopTime(value) {
     this.#stopTime = value;
   }
@@ -813,12 +744,12 @@ class TinyDices {
   }
 
   /**
-   * Generates a random integer between a lower bound and a maximum value.
+   * Generates a random integer with an inclusive upper bound.
    *
    * This is a public wrapper for the internal method `#rollNumber`, which handles
    * dice-style number generation, optionally allowing zero as a result.
    *
-   * @param {number} [max=this.maxValue] - The maximum value (inclusive upper bound if `canZero` is true).
+   * @param {number} [max=this.maxValue] - The inclusive maximum value.
    * @param {boolean} [canZero=this.allowZero] - If true, the roll can return 0 (or a range starting from 0).
    * @returns {number} A pseudo-random integer within the expected range.
    *
@@ -933,7 +864,7 @@ class TinyDices {
   /**
    * Replace dice as one synchronous batch, carrying active Canvas spins by index.
    * @template T
-   * @param {() => T} render Synchronously append dice with rollDice, rollDices or insertDiceElement.
+   * @param {() => T} render Synchronously append dice with rollDice, rollDices, rollText or insertDiceElement.
    * @returns {T}
    */
   replaceDice(render) {
@@ -961,18 +892,8 @@ class TinyDices {
   }
 
   /**
-   * Initializes the default cube creation function and assigns it to `this.#createCube`.
-   *
-   * This function builds a customizable cube with 6 animated faces, where each face is
-   * assigned a unique number (avoiding duplicates when possible). The front face shows the
-   * result value passed in, and the others are randomized based on the `max` value.
-   *
-   * @remarks
-   * If `createCubeScript` was not provided to the constructor, this method sets up the default cube generator.
-   *
-   * @returns {void}
-   *
-   * @function
+   * Install the built-in CSS and Canvas renderer. Display values use one
+   * slot per numbered face. The winning slot appears at peak speed or stop.
    */
   #insertCreateCube() {
     /**
@@ -1091,9 +1012,9 @@ class TinyDices {
 
       if (reuseFaces) renderFaces();
       else randomizeFaces();
-      /** @type {NodeJS.Timeout|null} */
+      /** @type {ReturnType<typeof setTimeout>|null} */
       let peakTimeout = null;
-      /** @type {NodeJS.Timeout|null} */
+      /** @type {ReturnType<typeof setTimeout>|null} */
       let stopTimeout = null;
       const cancelTimers = () => {
         if (peakTimeout !== null) clearTimeout(peakTimeout);
@@ -1144,12 +1065,12 @@ class TinyDices {
   }
 
   /**
-   * Inserts a single die cube into the DOM using the specified configuration.
+   * Roll one numeric die and append it when a host is available.
    *
    * @param {number} [max=this.maxValue] - Default maximum value for dice (if no individual values are given).
    * @param {boolean} [canZero=this.allowZero] - Whether 0 is a valid result.
    * @param {boolean} [rollInfinity=false] - Whether all dice should spin infinitely.
-   * @returns {DiceResult} - Array with results and face sequences for each die.
+   * @returns {DiceResult} The sampled value, display sequence and controls.
    */
   rollDice(max = this.maxValue, canZero = this.allowZero, rollInfinity = undefined) {
     return this.#renderRoll(this.#rollNumber(max, canZero), max, canZero, rollInfinity);
@@ -1187,6 +1108,7 @@ class TinyDices {
    * @param {readonly string[]} labels
    * @param {boolean} [rollInfinity=false]
    * @param {number} [index] Optional zero-based outcome for replay.
+   * @returns {TextDiceResult} The chosen label, zero-based slot, display labels and controls.
    */
   rollText(labels, rollInfinity = false, index) {
     const faces = copyLabels(labels);
@@ -1210,7 +1132,7 @@ class TinyDices {
   }
 
   /**
-   * Inserts multiple dice cubes into the DOM using the specified configuration.
+   * Roll a list of die sizes and append the rendered dice when a host is available.
    *
    * @param {number[]} [perDieData] - Array of individual max values per die.
    * @param {boolean} [canZero=this.allowZero] - Whether 0 is a valid result on any die.
@@ -1224,7 +1146,7 @@ class TinyDices {
   }
 
   /**
-   * Rolls the dice by clearing existing cubes and inserting new ones.
+   * Roll sizes or notation and replace the current batch.
    *
    * @param {string|Array<number>} [perDieInput] - Dice notation, comma-separated sizes or an array of sizes. Use rollExpression for totals.
    * @param {boolean} [canZero=this.allowZero] - Whether 0 is a valid result.
@@ -1246,35 +1168,26 @@ class TinyDices {
   }
 
   /**
-   * Completely destroys the TinyDices instance by removing DOM elements and resetting internal state.
-   *
-   * This method:
-   * - Clears all rendered dice.
-   * - Empties the base DOM elements (container, diceBase, diceArea).
-   * - Resets all visual skin configurations.
-   * - Nullifies DOM references.
-   * - Sets an internal flag to block further usage of the instance.
-   *
-   * @example
-   * dice.destroy(); // 💣 Cleans up everything and makes the instance unusable
+   * Release rendering resources, empty the host, reset skins and mark the
+   * instance as destroyed. Headless calculations remain available.
    */
   destroy() {
     // Clear any dice already rendered
     this.clearDiceArea();
 
-    // Remove container element content (optional: comment if you want to preserve it)
+    // Empty the host and any additional container.
     if (typeof HTMLElement !== 'undefined') {
       if (this.container instanceof HTMLElement) this.container.innerHTML = '';
       if (this.#diceBase instanceof HTMLElement) this.#diceBase.innerHTML = '';
       if (this.diceArea instanceof HTMLElement) this.diceArea.innerHTML = '';
     }
 
-    // Optionally, unset the container reference
+    // Drop DOM references.
     this.#diceBase = null;
     this.diceArea = null;
     this.container = null;
 
-    // Reset any styles or configs (if you store them in other properties, reset them here)
+    // Release skin values and the prepared image.
     this.#defaultBgSkin = null;
     this.#defaultBorderSkin = null;
     this.#defaultSelectionTextSkin = null;
@@ -1287,7 +1200,6 @@ class TinyDices {
     this.#textSkin = null;
     this.#borderSkin = null;
 
-    // Optionally, mark as destroyed to prevent further use
     this.#destroyed = true;
   }
 }

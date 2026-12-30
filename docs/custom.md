@@ -28,9 +28,16 @@ Canvas approximates CSS gradients and borders. Use `dice.updateDiceSkin(0)`
 to refresh just the first die. The method returns false for a missing index.
 For a custom DOM face, use `dice.updateDiceFaceSkin(face)`.
 
-`setBgImg(value)` accepts a base64 raster image data URL. Use
+`setBgImg(value)` accepts base64 image data URLs for PNG, APNG, JPEG, JPG,
+GIF, WebP and AVIF. Invalid input clears the image. Decoding and playback
+depend on browser support. Use
 `setBgImg(url, true)` only with trusted resources because the second argument
 bypasses the default validation.
+
+The default fill is a 135° linear gradient from `#ff3399` to `#33ccff`.
+The default label is white, with a `2px solid rgba(255, 255, 255, 0.2)`
+border. Selected CSS text is white on black. Invalid color or border
+assignments restore the corresponding default.
 
 ## Automatic face image sizing
 
@@ -48,9 +55,11 @@ dice.autoResizeImages = false;
 dice.updateDicesSkin();
 ```
 
-Assigning `dice.bgImg` or calling `dice.setBgImg()` starts preparation immediately,
+In a browser, assigning `dice.bgImg` or calling `dice.setBgImg()` starts preparation immediately,
 even with an empty dice area. With property assignment, use `await dice.bgImgReady`
-to wait for this upload. Rolls started earlier receive the skin when ready.
+to wait for this upload. The promise resolves after preparation or fallback
+selection. Rolls started during preparation receive the skin when ready.
+Call `updateDicesSkin()` to apply a new upload to dice that already exist.
 
 The model is unknown at upload, so the longest edge is capped at 102 CSS pixels
 (the widest face texture) multiplied by the device pixel ratio. Smaller images

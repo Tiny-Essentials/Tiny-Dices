@@ -2,8 +2,10 @@
 
 [All guides](README.md)
 
-Set `dice.stopTime` in milliseconds before a finite roll. You can stop
-a die early or leave individual dice spinning until a game event occurs.
+Set `dice.stopTime` in milliseconds before a finite roll. The default is
+2,000 ms. You can stop a die early or leave individual dice spinning until
+a game event occurs. The legacy property `dice.rdChangerAmount` stores a
+number (default 1,000) and has no effect on either built-in renderer.
 
 ## Stop a spin from your script
 
@@ -13,8 +15,8 @@ With `rollInfinity` enabled, `stopTime` is ignored and `stopTimeout` is
 
 ```js
 const [first, second] = dice.roll('d6,d20', false, true);
-document.getElementById('stop-first').onclick = () => first.stop();
-document.getElementById('stop-second').onclick = () => second.stop();
+document.getElementById('stop-first')?.addEventListener('click', () => first.stop());
+document.getElementById('stop-second')?.addEventListener('click', () => second.stop());
 ```
 
 The third argument enables infinite spin for `roll`, `rollDice`, `rollDices`
@@ -36,8 +38,8 @@ const dice = new TinyDices(container, undefined, {
 });
 const [first, second] = dice.roll('d6,d20', false, true);
 
-first.spin.set({ speed: 0.5 }); // Slow down this die only
-second.spin.set({ x: 0, y: -180 }); // Reverse Y and stop rotating on X
+first.spin?.set({ speed: 0.5 }); // Slow down this die only
+second.spin?.set({ x: 0, y: -180 }); // Reverse Y and stop rotating on X
 ```
 
 | Setting | Default | Meaning |
@@ -46,6 +48,8 @@ second.spin.set({ x: 0, y: -180 }); // Reverse Y and stop rotating on X
 | `x`, `y` | Random per axis | Signed degrees per second before multiplication. Use zero to hold an axis. |
 | `transitionMs` | 180 | Time to blend velocities on a change or restart. Zero applies the new rate immediately. |
 
+`spin.active` stays true while paused. Use finite numbers for all settings.
+Negative speed multipliers and negative transition times throw a RangeError.
 A call to `spin.set()` changes only the supplied fields. Inspect the requested
 rates in `spin.settings`. Pausing keeps the die in place without revealing its
 result. Resume with `spin.set({ speed: 1 })`. Calling `die.stop()` ends the
@@ -62,9 +66,10 @@ views while rate changes affect Canvas only.
 
 ## When the result appears
 
-When a replacement die has the same number of sides as the previous die at that
-position and the same model, CSS and Canvas keep all face values until peak speed. At that
-point the front shows the new result and the other faces are randomized.
+The built-in renderers reuse display values by position when the maximum
+and displayed face count match. Text dice also require identical labels in
+the same order. At peak speed the front shows the new result and the other
+faces are randomized. Infinite rolls wait for `stop()` to make this change.
 This also applies to consecutive rolls of the same result. Clearing the area
 discards the previous faces.
 

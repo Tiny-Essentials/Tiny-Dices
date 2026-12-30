@@ -72,7 +72,8 @@ before any visual reveal.
 - Drag a settled Canvas die with a mouse, pen or touch to inspect its
   other faces. Release to restore the result. Set `dice.canvasInteraction = false`
   to disable the gesture on current and future dice.
-- Finite rolls reveal near peak speed. For an infinite spin, call
+- Finite rolls default to 2,000 ms. Set `dice.stopTime` before rolling.
+  Finite rolls reveal near peak speed. For an infinite spin, call
   `const die = dice.rollDice(20, false, true)` then `die.stop()`.
   Each die stops independently. Infinite spins ignore `stopTime` and have
   `stopTimeout === null`. Replacing or removing dice ends their animations.
@@ -84,4 +85,5 @@ before any visual reveal.
   for the target rates. A stopped or replaced controller rejects updates
   by returning false.
 - `dice.clearDiceArea()` removes the current batch and releases its resources.
-  Call `dice.destroy()` when disposing of the instance.
+  Call `dice.destroy()` when disposing of the instance. This empties the host.
+  Use a dedicated HTML element for the dice.
