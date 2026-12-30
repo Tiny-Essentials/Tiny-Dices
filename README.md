@@ -78,6 +78,26 @@ npm run build:essentials
     dice.roll([4, 8, 6], true, true); // Rolls d4, d8, and d6 from 0 with infinite spin ⚙️🎲
     ```
 
+### Dice expressions
+
+```js
+dice.parseRollConfig('6, 2d8, D20'); // [6, 8, 8, 20]
+dice.roll('2d6 + d4'); // Three animated dice
+
+const { dice: rolls, final, steps } = dice.rollExpression('2d6 + 3, d8 * 2');
+console.log(rolls.map((die) => die.result), final, steps);
+```
+
+`roll()` reads die sizes only. Each standalone number in its comma-separated list is a die size.
+`rollExpression()` uses TinySimpleDice arithmetic, so standalone numbers are constants.
+It sums the subtotals in `steps` and accepts the same `canZero` and `rollInfinity` flags as `roll()`.
+For example, `(d6|d8) + 2` picks one die before rolling. At least one die is required.
+
+`parseExpression()` returns grouped `sides`, resolved `modifiers` and expanded `perDieData`.
+Each call resolves choices independently. Dice notation expands to at most 1,000 dice per call.
+TinySimpleDice evaluates arithmetic with `Function`, so a browser policy blocking dynamic code
+will prevent `rollExpression()` from evaluating totals.
+
 ### Customization 🎨
 
 Feel free to customize the appearance of your dice with different skins:
