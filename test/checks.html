@@ -1034,6 +1034,93 @@
           mode,
         );
       }
+      scenario(
+        visuals,
+        'Transparent and translucent faces during rotation',
+        async ({ make, check, equal }) => {
+          const d = make();
+          d.bgSkin = 'transparent';
+          d.textSkin = 'transparent';
+          d.borderSkin = '1px solid transparent';
+          const die = d.rollDice(6, false, true);
+          const canvas = d.diceArea.querySelector('canvas');
+          const ctx = canvas.getContext('2d');
+          await frame();
+          await frame();
+          await frame();
+          check(
+            !ctx.getImageData(0, 0, canvas.width, canvas.height).data.some((v) => v !== 0),
+            'Shading introduced opaque pixels',
+          );
+          die.stop();
+          equal(alpha(canvas, 30, 30), 0, 'Transparent face at rest');
+          d.bgSkin = 'rgba(20, 30, 40, 0.5)';
+          d.updateDicesSkin();
+          check(Math.abs(alpha(canvas, 30, 30) - 128) <= 1, 'Half-transparent face');
+        },
+        'canvas',
+      );
+
+      // Two 4x4 frames alternate red and blue every 200 ms, looping indefinitely.
+      const animatedSkins = {
+        GIF: 'data:image/gif;base64,R0lGODlhBAAEAPcfMQAAACQAAEgAAGwAAJAAALQAANgAAPwAAAAkACQkAEgkAGwkAJAkALQkANgkAPwkAABIACRIAEhIAGxIAJBIALRIANhIAPxIAABsACRsAEhsAGxsAJBsALRsANhsAPxsAACQACSQAEiQAGyQAJCQALSQANiQAPyQAAC0ACS0AEi0AGy0AJC0ALS0ANi0APy0AADYACTYAEjYAGzYAJDYALTYANjYAPzYAAD8ACT8AEj8AGz8AJD8ALT8ANj8APz8AAAAVSQAVUgAVWwAVZAAVbQAVdgAVfwAVQAkVSQkVUgkVWwkVZAkVbQkVdgkVfwkVQBIVSRIVUhIVWxIVZBIVbRIVdhIVfxIVQBsVSRsVUhsVWxsVZBsVbRsVdhsVfxsVQCQVSSQVUiQVWyQVZCQVbSQVdiQVfyQVQC0VSS0VUi0VWy0VZC0VbS0Vdi0Vfy0VQDYVSTYVUjYVWzYVZDYVbTYVdjYVfzYVQD8VST8VUj8VWz8VZD8VbT8Vdj8Vfz8VQAAqiQAqkgAqmwAqpAAqrQAqtgAqvwAqgAkqiQkqkgkqmwkqpAkqrQkqtgkqvwkqgBIqiRIqkhIqmxIqpBIqrRIqthIqvxIqgBsqiRsqkhsqmxsqpBsqrRsqthsqvxsqgCQqiSQqkiQqmyQqpCQqrSQqtiQqvyQqgC0qiS0qki0qmy0qpC0qrS0qti0qvy0qgDYqiTYqkjYqmzYqpDYqrTYqtjYqvzYqgD8qiT8qkj8qmz8qpD8qrT8qtj8qvz8qgAA/yQA/0gA/2wA/5AA/7QA/9gA//wA/wAk/yQk/0gk/2wk/5Ak/7Qk/9gk//wk/wBI/yRI/0hI/2xI/5BI/7RI/9hI//xI/wBs/yRs/0hs/2xs/5Bs/7Rs/9hs//xs/wCQ/ySQ/0iQ/2yQ/5CQ/7SQ/9iQ//yQ/wC0/yS0/0i0/2y0/5C0/7S0/9i0//y0/wDY/yTY/0jY/2zY/5DY/7TY/9jY//zY/wD8/yT8/0j8/2z8/5D8/7T8/9j8//z8/yH/C05FVFNDQVBFMi4wAwEAAAAh+QQEFAAfACwAAAAABAAEAAAICwAPCBxIUKCBgQEBACH5BAUUAAAALAAAAAAEAAQAAAgKAAEBG0iwoMGAAAA7',
+        WEBP: 'data:image/webp;base64,UklGRsAAAABXRUJQVlA4WAoAAAACAAAAAwAAAwAAQU5JTQYAAAD/////AABBTk1GSAAAAAAAAAAAAAMAAAMAAMgAAAJWUDggMAAAANABAJ0BKgQABAACADQloAJ0ugH4AAOwAP7w6Pf/ILlhdcjX/yA/5Af8gP/48gAAAEFOTUZEAAAAAAAAAAAAAwAAAwAAyAAAAFZQOCAsAAAAlAEAnQEqBAAEAAAANCWgAnS6AAOYAP75k2//kB//kB//kB//ID/iF3sgMAA=',
+        APNG: 'data:image/apng;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAACXBIWXMAAAABAAAAAQBPJcTWAAAACGFjVEwAAAACAAAAAPONk3AAAAAaZmNUTAAAAAAAAAAEAAAABAAAAAAAAAAAAAEABQAAXC5E3AAAABBJREFUeJxj/MuAACwMRHEANAcBC3iEuXMAAAAaZmNUTAAAAAEAAAAEAAAABAAAAAAAAAAAAAEABQAAx12uCAAAABhmZEFUAAAAAnicY2Rg+McAAywMSAA3BwAyPgEMwWFfVwAAAABJRU5ErkJggg==',
+      };
+      for (const [format, src] of Object.entries(animatedSkins)) {
+        scenario(
+          visuals,
+          format + ' playback after stopping and changing skins',
+          async ({ make, check, equal, details }) => {
+            const d = make();
+            d.bgSkin = 'transparent';
+            d.setBgImg(src);
+            const dice = d.roll('2d6', false, true);
+            await frame();
+            dice.forEach((die) => die.stop());
+            const [first, second] = d.diceArea.querySelectorAll('canvas');
+            const start = performance.now();
+            const colors = [];
+            while (performance.now() - start < 2000 && colors.length < 4 && !aborted) {
+              await frame();
+              const img = d.diceArea.querySelector('img');
+              if (img?.naturalWidth) {
+                details.playback = 'Native image layer';
+                check(
+                  img.src === src && img.style.display !== 'none',
+                  'Native layer on front face',
+                );
+                break;
+              }
+              const pos = Math.round(first.width * 0.32);
+              const read = (c) => c.getContext('2d').getImageData(pos, pos, 1, 1).data;
+              const [r, , b, a] = read(first);
+              if (!a) continue;
+              const color = r > b ? 'red' : 'blue';
+              if (colors.at(-1) === color) continue;
+              colors.push(color);
+              equal(read(second)[0], r, 'Shared frame on both dice');
+            }
+            if (!details.playback) {
+              details.playback = 'Canvas';
+              details.colors = colors;
+              equal(colors.length, 4, 'Expected multiple animation cycles');
+            }
+            equal(first.getAttribute('aria-label'), String(dice[0].result), 'Stable roll result');
+            d.setBgImg(null);
+            d.updateDiceSkin(0);
+            await pause(240);
+            equal(alpha(first, 30, 30), 0, 'No stale frame after removing a skin');
+            check(
+              alpha(second, 30, 30) > 0 || second.parentElement.querySelector('img'),
+              'Second die keeps the shared skin',
+            );
+            d.clearDiceArea();
+            equal(d.diceArea.childElementCount, 0, 'Image layers removed');
+          },
+          'canvas',
+        );
+      }
       for (const group of new Set(tests.map((t) => t.group)))
         $('group').add(new Option(group, group));
       function filter() {

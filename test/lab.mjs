@@ -61,7 +61,7 @@ function configure() {
 }
 function skin() {
   for (const d of Object.values(engines)) {
-    d.bgSkin = $('fill').value;
+    d.bgSkin = $('transparent').checked ? 'transparent' : $('fill').value;
     d.borderSkin = $('border').value;
     d.textSkin = $('ink').value;
     d.selectionBgSkin = $('selection').value;
@@ -309,6 +309,7 @@ $('erase').onclick = () => {
 };
 $('reset').onclick = () => {
   $('config').reset();
+  $('fill').disabled = false;
   image = null;
   $('surface').value = '#11141e';
   $('surface').oninput();
@@ -390,16 +391,23 @@ const palettes = [
 document.querySelectorAll('.palettes button').forEach((b, i) => {
   b.style.background = palettes[i];
   b.onclick = () => {
+    $('transparent').checked = false;
+    $('fill').disabled = false;
     $('fill').value = palettes[i];
     skin();
   };
 });
 for (const id of ['fill', 'border', 'ink', 'selection', 'selected']) $(id).oninput = safe(skin);
+$('transparent').onchange = () => {
+  $('fill').disabled = $('transparent').checked;
+  skin();
+};
 $('image').onchange = () => {
   const file = $('image').files[0];
   if (!file) return;
   const reader = new FileReader();
   reader.onload = () => {
+    if ($('image').files[0] !== file) return;
     image = reader.result;
     skin();
   };

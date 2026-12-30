@@ -1,3 +1,5 @@
+import { watchFaceImage } from './faceImage.mjs';
+
 /** @param {CanvasRenderingContext2D} ctx @param {string} color */
 function faceFill(ctx, color) {
   if (!color.startsWith('linear-gradient(')) return color;
@@ -34,15 +36,16 @@ function faceFill(ctx, color) {
  * @param {number} rotX
  * @param {number} rotY
  * @param {boolean} infinite
+ * @param {HTMLDivElement} container
  */
-export function createCanvasCube(dice, values, rotX, rotY, infinite) {
+export function createCanvasCube(dice, values, rotX, rotY, infinite, container) {
   const canvas = document.createElement('canvas');
   canvas.className = 'dice-canvas';
   canvas.setAttribute('role', 'img');
   // Allow room for the full diagonal of a rotating 100px cube.
   const size = 180;
   canvas.width = canvas.height = Math.ceil(size * (window.devicePixelRatio || 1));
-  canvas.style.cssText = `display:block;width:${size}px;height:${size}px;margin:${(100 - size) / 2}px;background:transparent`;
+  canvas.style.cssText = `position:relative;z-index:1;display:block;width:${size}px;height:${size}px;margin:${(100 - size) / 2}px;background:transparent`;
   const context = canvas.getContext('2d', { alpha: true });
   if (!context) throw new Error('Canvas 2D is unavailable.');
   const ctx = context;
@@ -57,8 +60,35 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite) {
   let progress = 0;
   const duration = infinite ? 4000 : Math.max(1, dice.stopTime);
   const start = performance.now();
-  /** @type {HTMLImageElement | null} */
+  /** @type {HTMLImageElement | VideoFrame | null} */
   let image = null;
+  /** @type {string|null} */
+  let source = null;
+  /** @type {(() => void) | undefined} */
+  let unsubscribe;
+  // Browsers without ImageDecoder animate native images behind the canvas.
+  /** @type {HTMLImageElement[]} */
+  const layers = [];
+  function clearLayers() {
+    for (const layer of layers) layer.remove();
+    layers.length = 0;
+  }
+  /** @param {HTMLImageElement | VideoFrame | null} next */
+  function paint(next) {
+    image = next;
+    if (!next && source) {
+      for (let i = 0; i < 3; i++) {
+        const layer = new Image();
+        layer.alt = '';
+        layer.style.cssText =
+          'position:absolute;left:0;top:0;width:100px;height:100px;border-radius:10px;pointer-events:none';
+        layer.src = source;
+        container.appendChild(layer);
+        layers.push(layer);
+      }
+    }
+    draw();
+  }
   /** @type {string | CanvasGradient} */
   let fill = '';
   let text = '';
@@ -88,6 +118,7 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite) {
       [top, x, z],
       [y, x, back],
     ];
+    let visible = 0;
     faces.forEach(([normal, u, v], i) => {
       if (normal[2] <= 0.0001) return;
       ctx.save();
@@ -96,11 +127,24 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite) {
       ctx.beginPath();
       ctx.roundRect(-50, -50, 100, 100, 10);
       ctx.clip();
-      ctx.fillStyle = fill;
-      ctx.fill();
-      if (image?.naturalWidth) ctx.drawImage(image, -50, -50, 100, 100);
-      ctx.fillStyle = 'rgba(0,0,0,' + (1 - normal[2]) * 0.36 + ')';
-      ctx.fill();
+      const shade = (1 - normal[2]) * 0.36;
+      if (layers.length) {
+        const style = layers[visible++].style;
+        style.display = 'block';
+        style.transform =
+          'matrix(' + [u[0], u[1], v[0], v[1], normal[0] * 50, normal[1] * 50].join(',') + ')';
+        style.background = background;
+        style.filter = 'brightness(' + (1 - shade) + ')';
+      } else {
+        ctx.fillStyle = fill;
+        ctx.fill();
+        if (image) ctx.drawImage(image, -50, -50, 100, 100);
+        // Darken existing pixels without adding opacity to transparent areas.
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.fillStyle = 'rgba(0,0,0,' + shade + ')';
+        ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+      }
       if (border.borderStyle && border.borderStyle !== 'none' && border.borderStyle !== 'hidden') {
         ctx.strokeStyle = border.borderColor;
         ctx.lineWidth = 2 * parseFloat(border.borderWidth);
@@ -112,18 +156,21 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite) {
       ctx.fillText(String(values[i]), 0, 1, 88);
       ctx.restore();
     });
+    for (let i = visible; i < layers.length; i++) layers[i].style.display = 'none';
   }
 
+  let background = '';
   function updateSkin() {
-    fill = faceFill(ctx, dice.bgSkin || 'transparent');
+    background = dice.bgSkin || 'transparent';
+    fill = faceFill(ctx, background);
     text = dice.textSkin || 'white';
     border.border = dice.borderSkin || '';
-    if (image) image.onload = null;
-    image = null;
-    if (dice.bgImg) {
-      image = new Image();
-      image.onload = draw;
-      image.src = dice.bgImg;
+    if (source !== dice.bgImg) {
+      unsubscribe?.();
+      clearLayers();
+      image = null;
+      source = dice.bgImg;
+      unsubscribe = source ? watchFaceImage(source, paint) : undefined;
     }
     draw();
   }
@@ -152,7 +199,8 @@ export function createCanvasCube(dice, values, rotX, rotY, infinite) {
     dispose() {
       disposed = true;
       cancelAnimationFrame(frame);
-      if (image) image.onload = null;
+      unsubscribe?.();
+      clearLayers();
     },
   };
 }

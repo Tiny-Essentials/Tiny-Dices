@@ -98,6 +98,28 @@ face shows the result when the die stops. Use `updateDicesSkin()` after changing
 colors, gradients, borders or face images. Canvas approximates CSS borders and gradients.
 Use `clearDiceArea()` or `destroy()` to cancel active animations.
 
+### Transparent faces and animated skins
+
+The area around a Canvas die is always transparent. To make the face itself
+transparent, set its fill to `transparent`. The number and border remain visible.
+Use an RGBA color for a translucent fill.
+
+```js
+dice.bgSkin = 'transparent';
+dice.bgImg = imageDataUrl; // Base64 GIF, WebP or APNG from FileReader
+dice.updateDicesSkin(); // Also update dice already on screen
+```
+
+In the playground, open **Appearance**, enable **Transparent faces** and choose
+a **Face image**. The image keeps its own frame timing and loop count after
+`stop()`. Set `dice.bgImg = null` and call `dice.updateDicesSkin()` to remove it.
+
+For animated data URLs, Canvas uses `ImageDecoder` where available. When the
+browser cannot decode frames directly, native image elements follow the same
+face transforms behind the canvas. In that mode, exporting the canvas alone
+omits the animated layer. External animated URLs enabled with `setBgImg(url, true)`
+also use native layers. Removing the last die using a skin releases its decoder.
+
 ### Interactive test lab
 
 After building, run `npm run serve` and open [the test lab](http://127.0.0.1:8453/).

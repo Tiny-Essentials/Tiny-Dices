@@ -97,6 +97,9 @@
               ><button type="button" title="Forest"></button
               ><button type="button" title="Original"></button>
             </div>
+            <label class="switch"
+              >Transparent faces<input type="checkbox" id="transparent"
+            /></label>
             <label>Border<input id="border" value="2px solid rgba(255,255,255,0.32)" /></label>
             <div class="pair">
               <label>Text<input type="color" id="ink" value="#ffffff" /></label
@@ -106,9 +109,13 @@
             <label
               >Face image<input
                 type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif"
+                accept="image/png,image/apng,image/jpeg,image/webp,image/gif,image/avif"
                 id="image"
             /></label>
+            <p>
+              Animated GIF, WebP and APNG images keep playing after the die stops. Use transparent
+              faces to reveal the image’s alpha channel.
+            </p>
             <button type="button" id="removeImage" class="link">Remove image</button>
             <label
               >Apply style to<select id="target">

@@ -278,8 +278,8 @@ class TinyDices {
     if (typeof value !== 'string') return false;
     const normalized = value.trim();
 
-    // Only allow data:image/... base64 or URL-encoded images
-    const dataUrlPattern = /^data:image\/(png|jpeg|jpg|gif|webp);base64,[a-z0-9+\/=]+$/i;
+    // Only allow base64 raster images
+    const dataUrlPattern = /^data:image\/(png|apng|jpeg|jpg|gif|webp|avif);base64,[a-z0-9+\/=]+$/i;
 
     return dataUrlPattern.test(normalized);
   }
@@ -832,12 +832,13 @@ class TinyDices {
       /** @type {number[]} */
       const sequence = [];
       const view = this.renderer === 'canvas'
-        ? createCanvasCube(this, sequence, rotX, rotY, rollInfinity)
+        ? createCanvasCube(this, sequence, rotX, rotY, rollInfinity, container)
         : null;
       const wrapper = view?.canvas ?? document.createElement('div');
       diceElements.wrapper = wrapper;
       if (view) {
         diceElements.updateSkin = view.updateSkin;
+        container.style.position = 'relative';
         container.style.display = 'flex';
         container.style.alignItems = 'center';
         container.style.justifyContent = 'center';
