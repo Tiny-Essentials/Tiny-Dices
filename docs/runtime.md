@@ -57,6 +57,33 @@ die size. Repeated text entries increase their probability. Headless rolls
 have an empty display sequence. The result is synchronous and readable
 before any visual reveal.
 
+## Roll now and render later
+
+You can sample on a server and send the saved outcomes to a browser.
+The same approach works locally with a headless instance.
+
+```js
+// Server
+const engine = new TinyDices();
+const labels = ['Quiet', 'Quiet', 'Patrol', 'Ambush'];
+const saved = {
+  value: engine.rollNumber(20, false),
+  index: engine.rollText(labels).index,
+  labels,
+};
+```
+
+```js
+// Browser, after receiving saved
+const view = new TinyDices(document.getElementById('dice'));
+view.insertDiceElement(saved.value, 20, false);
+view.rollText(saved.labels, false, saved.index);
+```
+
+Both CSS and Canvas display the saved outcomes without sampling them again.
+Use the original numeric range and preserve label order because the text
+index counts from zero and distinguishes repeated labels.
+
 ## Rendering and lifetime
 
 - The default renderer is `auto`. Inspect `dice.resolvedRenderer` for the

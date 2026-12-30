@@ -26,6 +26,40 @@ second.stop();
 dice.roll([4, 8, 6], true); // Include zero on this roll
 ```
 
+## Roll now and render later
+
+For a numeric die, `rollNumber()` skips rendering even when the instance
+has a container. Save the value and use the same maximum and zero setting
+when you display it.
+
+```js
+const view = new TinyDices(document.getElementById('dice'));
+const value = view.rollNumber(20, false);
+
+setTimeout(() => {
+  view.insertDiceElement(value, 20, false);
+}, 5000);
+```
+
+For a text die, call `rollText()` on an instance without a container.
+Save the zero-based `index` and pass it as the third argument on the
+rendering instance. The second argument controls infinite spinning.
+
+```js
+const labels = ['Quiet', 'Quiet', 'Patrol', 'Ambush'];
+const engine = new TinyDices();
+const { result, index } = engine.rollText(labels);
+console.log(result); // Available immediately
+
+setTimeout(() => {
+  view.rollText(labels, false, index);
+}, 5000);
+```
+
+Keep the labels in the same order so the index identifies the original
+slot even when labels repeat. Both examples append a die and preserve
+the outcome. The renderer generates the other faces when it draws the die.
+
 ## Read a die
 
 - `result` is available synchronously. A text die also exposes its `index`.
