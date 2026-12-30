@@ -16,8 +16,8 @@ are relative to `src/`. Use the package entry point in application code.
 | `dieModels.mjs` | Model packs, cached face geometry and vector rotation |
 | `dieSurface.mjs` | Rounded outline of the Canvas cube |
 | `faceImage.mjs` | Upload preparation, shared animation frames and native playback fallback |
-| `tiny-modules/libs/TinySimpleDice.mjs` | Random rolls, expression parsing and modifier evaluation |
-| `tiny-modules/libs/TinyColorValidator.mjs` | Color validation for skin properties |
+| `tiny-modules/libs/math/TinySimpleDice.mjs` | Random rolls, expression parsing and modifier evaluation |
+| `tiny-modules/libs/color/TinyColorValidator.mjs` | Color validation for skin properties |
 | `tiny-modules/basics/objChecker.mjs` | Object checks used by element registration and the dice engine |
 
 The build generates `tiny-modules/`, including its LICENSE, from Tiny Essentials.

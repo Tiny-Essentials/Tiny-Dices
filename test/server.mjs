@@ -26,8 +26,8 @@ for (const file of [
   'dieModels.mjs',
   'dieSurface.mjs',
   'faceImage.mjs',
-  'tiny-modules/libs/TinySimpleDice.mjs',
-  'tiny-modules/libs/TinyColorValidator.mjs',
+  'tiny-modules/libs/math/TinySimpleDice.mjs',
+  'tiny-modules/libs/color/TinyColorValidator.mjs',
   'tiny-modules/basics/objChecker.mjs',
   'TinyDices.min.css',
 ]) {

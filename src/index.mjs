@@ -3,8 +3,8 @@ import { buildCustomModel, canvasModelPacks, models } from './dieModels.mjs';
 /** @typedef {import('./dieModels.mjs').CanvasModel | string} CanvasModel */
 import { canUseCanvas, createCanvasDie, spinOptions } from './canvas.mjs';
 import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
-import TinySimpleDice from './tiny-modules/libs/TinySimpleDice.mjs';
-import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
+import TinySimpleDice from './tiny-modules/libs/math/TinySimpleDice.mjs';
+import TinyColorValidator from './tiny-modules/libs/color/TinyColorValidator.mjs';
 
 /**
  * @typedef {Object} DiceOptions

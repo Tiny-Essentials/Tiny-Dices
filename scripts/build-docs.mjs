@@ -70,8 +70,8 @@ Package ${pkg.name} · ${pkg.license} · [Source repository](${pkg.repository.re
 
 - [ES module](${entrypoints.import}) — default export, parsing, rolls and lifecycle
 - [CommonJS](${entrypoints.require}) — require entry point
-- [TinySimpleDice](tiny-modules/libs/TinySimpleDice.mjs) — notation, randomness and modifiers
-- [Color validator](tiny-modules/libs/TinyColorValidator.mjs) — skin color validation
+- [TinySimpleDice](tiny-modules/libs/math/TinySimpleDice.mjs) — notation, randomness and modifiers
+- [Color validator](tiny-modules/libs/color/TinyColorValidator.mjs) — skin color validation
 - [Object checks](tiny-modules/basics/objChecker.mjs) — element and dice value checks
 - [Canvas](canvas.mjs) — automatic selection, motion and projection
 - [Models](dieModels.mjs) — model groups and geometry
