@@ -231,6 +231,25 @@ output,
 .entry {
   font-family: ui-monospace, monospace;
 }
+#modelGroups,
+#singleModels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+#singleModels {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+#modelGroups button,
+#singleModels button {
+  padding: 6px 0;
+  font-size: 12px;
+}
+#roll summary {
+  cursor: pointer;
+  font-size: 13px;
+}
 .model-options {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

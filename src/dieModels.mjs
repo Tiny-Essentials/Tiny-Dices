@@ -3,10 +3,23 @@
 /** @typedef {number[]} Vector */
 /** @typedef {{normal:Vector,u:Vector,v:Vector,center:Vector,polygon:number[][],size:number,clearance?:number}} Face */
 
-/** @type {readonly CanvasModel[]} */
-export const models = Object.freeze([
-  2, 3, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 24, 30, 50, 60, 100,
-]);
+/** @param {CanvasModel[]} values */
+const pack = (...values) => Object.freeze(values);
+
+const groups = {
+  coin: pack(2),
+  prisms: pack(3, 5, 7, 9),
+  regular: pack(6, 8, 12, 20),
+  trapezohedra: pack(10, 14, 16, 18),
+  faceted: pack(24, 30, 50, 60, 100),
+};
+
+export const models = Object.freeze(
+  Object.values(groups)
+    .flat()
+    .sort((a, b) => a - b),
+);
+export const canvasModelPacks = Object.freeze({ all: models, ...groups });
 
 /** @param {Vector} a @param {Vector} b */
 function dot(a, b) {

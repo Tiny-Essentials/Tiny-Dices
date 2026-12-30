@@ -361,6 +361,48 @@ for (const b of document.querySelectorAll('#roll .presets button'))
     sync();
     safe(launch)();
   };
+const packs = TinyDices.canvasModelPacks;
+function rollModels(models) {
+  if (primary().destroyed) throw Error('Recreate the instances in the API tab.');
+  $('polyhedra').checked = true;
+  for (const input of $('modelFilters').querySelectorAll('input'))
+    input.checked = models.includes(Number(input.value));
+  $('expression').value = models.join(',');
+  $('operation').value = 'roll';
+  if (models.length === 1) $('max').value = models[0];
+  sync();
+  selectMode('canvas');
+  launch();
+}
+function modelButton(parent, title, models) {
+  const button = el('button', title);
+  button.type = 'button';
+  button.title = models.map((n) => 'D' + n).join(', ');
+  button.onclick = safe(() => rollModels(models));
+  $(parent).append(button);
+}
+$('allModels').textContent = 'Roll all ' + packs.all.length;
+$('allModels').onclick = safe(() => rollModels(packs.all));
+for (const [key, title] of Object.entries({
+  coin: 'Coin',
+  prisms: 'Prisms',
+  regular: 'Regular solids',
+  trapezohedra: 'Trapezohedra',
+  faceted: 'Faceted solids',
+}))
+  modelButton('modelGroups', title, packs[key]);
+for (const n of packs.all) {
+  modelButton('singleModels', 'D' + n, [n]);
+  const label = el('label', 'D' + n);
+  label.className = 'switch';
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.name = 'model';
+  input.value = n;
+  input.defaultChecked = true;
+  label.append(input);
+  $('modelFilters').append(label);
+}
 function sync() {
   $('time').value = ($('duration').value / 1000).toFixed(1) + ' s';
   $('fixed').disabled = $('operation').value !== 'insertDiceElement';
@@ -385,6 +427,8 @@ $('state').onclick = safe(() => {
     Object.values(engines).map((d) => ({
       renderer: d.renderer,
       resolvedRenderer: d.resolvedRenderer,
+      canvasPolyhedra: d.canvasPolyhedra,
+      canvasModels: d.canvasModels,
       destroyed: d.destroyed,
       existsHtml: d.existsHtml(),
       maxValue: d.maxValue,

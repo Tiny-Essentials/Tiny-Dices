@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import TinyDices from '../dist/index.mjs';
 import { geometry, models } from '../dist/dieModels.mjs';
 
 for (const count of models) {
@@ -23,3 +24,23 @@ for (const count of models) {
   }
   for (const [edge, uses] of edges) assert.equal(uses, 2, 'D' + count + ' edge ' + edge);
 }
+
+const packs = TinyDices.canvasModelPacks;
+assert.ok(Object.isFrozen(packs));
+assert.deepEqual(packs, {
+  all: [2, 3, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 24, 30, 50, 60, 100],
+  coin: [2],
+  prisms: [3, 5, 7, 9],
+  regular: [6, 8, 12, 20],
+  trapezohedra: [10, 14, 16, 18],
+  faceted: [24, 30, 50, 60, 100],
+});
+const dice = new TinyDices();
+for (const group of Object.values(packs)) {
+  assert.ok(Object.isFrozen(group));
+  dice.canvasModels = group;
+  assert.deepEqual(dice.canvasModels, group);
+  assert.equal(dice.roll(group).length, group.length);
+}
+dice.canvasModels = [...packs.prisms, ...packs.coin];
+assert.deepEqual(dice.canvasModels, [2, 3, 5, 7, 9]);

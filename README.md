@@ -117,13 +117,29 @@ Existing dice keep their renderer. A custom cube creation function takes precede
 
 Canvas supports 18 models by default.
 
-| Numbered faces | Shape |
-| --- | --- |
-| 2 | Coin with an unnumbered rim |
-| 3, 5, 7, 9 | Prisms with unnumbered caps |
-| 6, 8, 12, 20 | Rounded cube, octahedron, dodecahedron, icosahedron |
-| 10, 14, 16, 18 | Trapezohedra with kite-shaped faces |
-| 24, 30, 50, 60, 100 | Faceted solids, including a sphere with 100 flat faces |
+| TinyDices.canvasModelPacks key | Numbered faces | Shape |
+| --- | --- | --- |
+| `coin` | 2 | Coin with an unnumbered rim |
+| `prisms` | 3, 5, 7, 9 | Prisms with unnumbered caps |
+| `regular` | 6, 8, 12, 20 | Rounded cube, octahedron, dodecahedron, icosahedron |
+| `trapezohedra` | 10, 14, 16, 18 | Trapezohedra with kite-shaped faces |
+| `faceted` | 24, 30, 50, 60, 100 | Faceted solids, including a sphere with 100 flat faces |
+| `all` | All 18 sizes in ascending order | All shapes |
+
+Pass a read-only array directly to `canvasModels` or combine groups with spread syntax.
+
+```js
+const packs = TinyDices.canvasModelPacks;
+const dice = new TinyDices(container, undefined, {
+  renderer: 'canvas',
+  canvasModels: packs.regular,
+});
+dice.roll(packs.regular);
+dice.canvasModels = [...packs.coin, ...packs.prisms];
+dice.roll('d2,d3,d5,d7,d9');
+dice.canvasModels = packs.all;
+dice.roll(packs.all);
+```
 
 The geometry is visual. TinySimpleDice determines the result. Canvas does
 not simulate internal weights. By default, a d4 uses the D5 prism and a d1000
@@ -146,9 +162,10 @@ largest allowed model when none fits. Omit `canvasModels` or set it to
 including when Auto selects Canvas. CSS always uses cubes.
 
 The returned `sequence` has one entry per numbered face. Labels repeat when
-there are more faces than possible values. To compare shapes, open **Appearance**
-in the playground, expand **Allowed Canvas models** and try **Coins and prisms**,
-**Trapezohedra** or **High face counts** under **Lists**.
+there are more faces than possible values. In the playground, choose **Roll → Roll all 18** or expand
+**Roll a group or individual model**. These shortcuts switch to Canvas,
+enable polyhedra and set the model filter for subsequent rolls. Change the
+filter under **Appearance → Allowed Canvas models**.
 
 Canvas uses the same numeric labels as CSS.
 It lightly shades angled faces during rotation and clears the transparent

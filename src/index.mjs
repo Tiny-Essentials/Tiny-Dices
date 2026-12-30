@@ -1,4 +1,4 @@
-import { models } from './dieModels.mjs';
+import { canvasModelPacks, models } from './dieModels.mjs';
 /** @typedef {import('./dieModels.mjs').CanvasModel} CanvasModel */
 import { canUseCanvas, createCanvasDie } from './canvas.mjs';
 import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
@@ -81,6 +81,11 @@ import TinyColorValidator from './tiny-modules/libs/TinyColorValidator.mjs';
  * dice.getBorderSkin();                   // Gets current or default border skin
  */
 class TinyDices {
+  /** Read-only model lists for the canvasModels option. */
+  static get canvasModelPacks() {
+    return canvasModelPacks;
+  }
+
   /**
    * Stores all current dice elements created by the instance.
    *
