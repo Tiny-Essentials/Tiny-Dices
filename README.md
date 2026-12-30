@@ -8,7 +8,7 @@
     <a href="https://ko-fi.com/jasmindreasond"><img src="https://img.shields.io/badge/donate-ko%20fi-29ABE0.svg?logo=ko-fi" alt="Ko-Fi" /></a>
 </p>
 <p>
-    <a href="https://nodei.co/npm/tiny-dices/"><img src="https://nodei.co/npm/tiny-dices.png?downloads=true&stars=true" alt="npm installnfo" /></a>
+    <a href="https://nodei.co/npm/tiny-dices/"><img src="https://nodei.co/npm/tiny-dices.png?downloads=true&stars=true" alt="npm package information" /></a>
 </p>
 </div>
 
@@ -26,25 +26,108 @@ a set of dice with CSS cubes and 18 Canvas models.
 npm install tiny-dices
 ```
 
-## Roll your first dice
+## First roll in Node.js
+
+Save this as `roll.mjs` and run `node roll.mjs`. With no HTML container,
+Tiny Dices runs without a browser. The same code works in a game server,
+a simulation or a browser app that draws its own interface.
 
 ```js
 import TinyDices from 'tiny-dices';
 
 const dice = new TinyDices();
-const { dice: rolls, final } = dice.rollExpression('2d6 + 3');
+const attack = dice.rollExpression('2d6 + 3');
+const rolls = attack.dice.map(die => die.result);
 
-console.log(rolls.map(die => die.result), final);
-console.log(dice.rollText(['Hit', 'Miss']).result);
+console.log(rolls, attack.final); // For example, [4, 2] and 9
+console.log(attack.steps);        // How the expression was evaluated
 ```
 
-For animated dice, load the [browser assets](docs/README.md#browser) and
-pass an HTML container to the constructor.
+CommonJS applications can use `const TinyDices = require('tiny-dices')`.
+The package includes TypeScript declarations for both module formats.
 
-```js
-const board = new TinyDices(document.getElementById('dice'));
-board.roll('d6,d12,d20');
+## Choose a roll
+
+TinySimpleDice handles numeric rolls, notation and arithmetic. Tiny Dices
+adds text outcomes and optional 3D animation. Use a list when each die
+matters individually and an expression when the game needs a total.
+
+| Game action | Call | Read the outcome |
+| --- | --- | --- |
+| Pick a number from 1 to 20 | `dice.rollNumber(20)` | The returned number |
+| Roll three different dice | `dice.roll('d6,d12,d20')` | Each die's `result` |
+| Add a damage bonus | `dice.rollExpression('2d6 + 3')` | `final` includes the bonus |
+| Draw an encounter | `dice.rollText(['Quiet', 'Quiet', 'Patrol'])` | `result` gives the label and `index` identifies the slot |
+
+Each text slot has equal probability. In the encounter above, two of
+the three slots give `Quiet`. On a board, `roll()` and `rollExpression()`
+replace the previous dice. Use `rollDice()`, `rollDices()` or `rollText()`
+to add dice alongside the current ones.
+
+## Try an animated d20 in a browser
+
+Copy `TinyDices.min.js` and `TinyDices.min.css` from
+`node_modules/tiny-dices/dist/` into an `assets/` folder beside `index.html`.
+Save the following as `index.html` and open it in a browser. Both renderers
+use the stylesheet.
+
+```html
+<!doctype html>
+<html lang="en">
+<title>Roll a d20</title>
+<link rel="stylesheet" href="./assets/TinyDices.min.css">
+<button id="roll">Roll d20</button>
+<button id="stop" disabled>Stop</button>
+<output id="result" aria-live="polite"></output>
+<div id="dice"></div>
+<script src="./assets/TinyDices.min.js"></script>
+<script>
+  const board = new TinyDices(document.getElementById('dice'));
+  const roll = document.getElementById('roll');
+  const stopButton = document.getElementById('stop');
+  const result = document.getElementById('result');
+  let die;
+
+  roll.onclick = () => {
+    [die] = board.roll('d20', false, true);
+    result.textContent = 'Rolling…';
+    stopButton.disabled = false;
+  };
+
+  stopButton.onclick = () => {
+    die.stop();
+    result.textContent = die.result;
+    stopButton.disabled = true;
+  };
+</script>
+</html>
 ```
+
+The third argument keeps the die spinning until `stop()`. For a timed
+roll, use `board.roll('d20')`. The default duration is two seconds.
+The library picks `result` immediately, so the example waits for the
+player to press **Stop** before displaying it.
+
+By default, `renderer: 'auto'` checks device capabilities and falls back
+to CSS cubes when the Canvas requirements aren't met. To choose a renderer,
+pass `{ renderer: 'canvas' }` or `{ renderer: 'css' }` as the third constructor
+argument, with `undefined` as the second. Canvas supports transparent
+backgrounds, 18 models and dragging a resting die to inspect its faces.
+
+## Run the playground locally
+
+From a checkout of this repository, use Node.js 24 and npm.
+
+```sh
+npm ci
+npm run build
+npm run serve
+```
+
+Open [the playground](http://127.0.0.1:8453/) to compare renderers, try
+expressions, upload skins and adjust a spin. The [browser checks](http://127.0.0.1:8453/test/checks.html)
+exercise the rendered dice. Run `npm test` after building to check the Node.js
+API and package contents.
 
 ## Explore
 

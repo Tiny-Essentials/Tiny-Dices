@@ -101,7 +101,7 @@ console.log(encounter.result, encounter.index); // Label and zero-based slot
 // Append a second die and spin until stopped.
 const coin = dice.rollText(['Heads', 'Tails'], true);
 coin.stop();
-console.log(coin.sequence[0]); // Winning label
+console.log(coin.result); // Winning label, including headless rolls
 
 // Replace the current dice with a new text roll.
 dice.replaceDice(() => dice.rollText(encounters));

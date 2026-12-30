@@ -10,6 +10,9 @@ With npm, use `import TinyDices from 'tiny-dices'` or
 `const TinyDices = require('tiny-dices')`. For a standalone copy, keep the
 module tree together and import the entry file relative to your application.
 
+TypeScript with NodeNext resolution selects the matching declaration file.
+In a `.cts` file, use `import TinyDices = require('tiny-dices');`.
+
 ```js
 import TinyDices from './index.mjs';
 

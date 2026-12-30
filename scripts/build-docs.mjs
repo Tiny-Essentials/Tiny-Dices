@@ -1,4 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises';
+import { posix } from 'node:path';
 import ts from 'typescript';
 import TinyDices from '../dist/index.mjs';
 
@@ -30,9 +31,13 @@ const signatures = (nodes) =>
       signature: node.getText(source).replace(/\s+/g, ' '),
     }));
 
-const entrypoints = Object.fromEntries(
-  Object.entries(pkg.exports['.']).map(([key, path]) => [key, path.replace(/^\.\/dist\//, '')]),
-);
+const { import: esm, require: cjs } = pkg.exports['.'];
+const entrypoints = {
+  types: posix.relative('./dist', esm.types),
+  import: posix.relative('./dist', esm.default),
+  require: posix.relative('./dist', cjs.default),
+  requireTypes: posix.relative('./dist', cjs.types),
+};
 const manifest = {
   schemaVersion: 1,
   name: pkg.name,
@@ -58,7 +63,8 @@ Package ${pkg.name} · ${pkg.license} · [Source repository](${pkg.repository.re
 
 - [Runtime guide](README.md) — examples, semantics and lifecycle
 - [API index](api.json) — package identity, entry points, options, signatures and model packs
-- [Type declarations](${entrypoints.types}) — exact public types and return shapes
+- [CommonJS declarations](${entrypoints.requireTypes}) — constructor returned by require()
+- [ES module declarations](${entrypoints.types}) — exact public types and return shapes
 
 ## Readable implementation
 
@@ -80,6 +86,14 @@ Package ${pkg.name} · ${pkg.license} · [Source repository](${pkg.repository.re
 `;
 const guide = await readFile('docs/runtime.md', 'utf8');
 await Promise.all([
+  writeFile(
+    cjs.types,
+    `import type { default as DiceClass } from './index.mjs' with { 'resolution-mode': 'import' };
+declare const TinyDices: typeof DiceClass;
+type TinyDices = DiceClass;
+export = TinyDices;
+`,
+  ),
   writeFile('dist/llms.txt', index),
   writeFile('dist/api.json', JSON.stringify(manifest, null, 2) + '\n'),
   writeFile(
@@ -88,7 +102,7 @@ await Promise.all([
       '# Tiny Dices runtime guide',
       `# ${title} runtime guide
 
-[File index](llms.txt) · [API signatures](api.json) · [Types](index.d.mts)`,
+[File index](llms.txt) · [API signatures](api.json) · [ES module types](index.d.mts) · [CommonJS types](index.d.cts)`,
     ),
   ),
   writeFile(

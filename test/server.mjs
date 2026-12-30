@@ -19,6 +19,7 @@ for (const file of [
   'llms.txt',
   'api.json',
   'index.d.mts',
+  'index.d.cts',
   'index.mjs',
   'index.cjs',
   'canvas.mjs',

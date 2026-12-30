@@ -20,7 +20,7 @@ and their roles in parsing, validation and rendering.
 | Animated images and resource cleanup | `src/faceImage.mjs` | `test/checks.html` |
 | Shared layout and CSS cube animation | `src/index.scss` | `test/checks.html` |
 | Browser playground | `test/canvas.html`, `test/lab.mjs`, `test/lab.css` | `test/server.mjs` |
-| Module formats and browser global | `package.json`, `tsconfig.json`, `rollup.config.mjs`, `src/build.mjs`, `webpack.config.mjs` | `test/index.cjs`, `test/index.js` |
+| Module formats and browser global | `package.json`, `tsconfig.json`, `rollup.config.mjs`, `src/build.mjs`, `webpack.config.mjs` | `test/index.cjs`, `test/index.js`, `test/package.mjs` |
 | Distribution guides and API index | `scripts/build-docs.mjs`, `docs/runtime.md` | `test/distribution.mjs` |
 
 ## Build and verify

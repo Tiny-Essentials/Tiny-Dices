@@ -18,6 +18,9 @@
 Install the package with `npm install tiny-dices`. Use the default export
 with ES modules or `const TinyDices = require('tiny-dices')` with CommonJS.
 
+TypeScript with NodeNext resolution selects the matching declaration file.
+In a `.cts` file, use `import TinyDices = require('tiny-dices');`.
+
 ```js
 import TinyDices from 'tiny-dices';
 

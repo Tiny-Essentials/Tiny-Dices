@@ -9,8 +9,21 @@ for (const field of ['name', 'version', 'license', 'repository'])
   assert.equal(api[field], pkg[field]);
 await assert.rejects(access(new URL('../dist/SECURITY.md', import.meta.url)), { code: 'ENOENT' });
 assert.deepEqual(api.canvasModelPacks, TinyDices.canvasModelPacks);
-for (const [key, path] of Object.entries(pkg.exports['.']))
-  assert.equal('./dist/' + api.entrypoints[key], path);
+const lock = JSON.parse(await read('../package-lock.json'));
+assert.equal(lock.version, pkg.version);
+assert.equal(lock.packages[''].version, pkg.version);
+const workflow = await read('../.github/workflows/npm-publish.yml');
+for (const [, script] of workflow.matchAll(/npm run ([\w:-]+)/g))
+  assert.ok(Object.hasOwn(pkg.scripts, script), 'Unknown release script ' + script);
+const pathsByFormat = pkg.exports['.'];
+assert.equal(pathsByFormat.import.types, pkg.types);
+assert.equal(pathsByFormat.import.default, pkg.module);
+assert.equal(pathsByFormat.require.default, pkg.main);
+for (const format of ['import', 'require']) {
+  const types = format === 'import' ? 'types' : 'requireTypes';
+  assert.equal('./dist/' + api.entrypoints[format], pathsByFormat[format].default);
+  assert.equal('./dist/' + api.entrypoints[types], pathsByFormat[format].types);
+}
 const members = new Set(api.members.map((member) => member.name));
 for (const name of Object.getOwnPropertyNames(TinyDices.prototype))
   assert.ok(members.has(name), 'Missing public member ' + name);

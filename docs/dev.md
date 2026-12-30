@@ -23,7 +23,9 @@ are relative to `src/`. Use the package entry point in application code.
 The build generates `tiny-modules/`, including its LICENSE, from Tiny Essentials.
 Run `npm run build:essentials` to refresh those files. The package maps
 ES modules to `dist/index.mjs`, CommonJS to `dist/index.cjs` and TypeScript
-declarations to `dist/index.d.mts`.
+declarations to `dist/index.d.mts` and `dist/index.d.cts` respectively.
+`scripts/build-docs.mjs` generates the CommonJS declaration from the ES module
+class so both formats share the same instance and constructor types.
 
 ## Custom renderer contract
 
