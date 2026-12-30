@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { access, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { createRequire } from 'node:module';
 
 const app = await mkdtemp(join(tmpdir(), 'tiny-dices-consumer-'));
@@ -30,6 +30,7 @@ try {
   npm(['install', '--no-audit', '--no-fund', join(app, archive)], app);
 
   const root = join(app, 'node_modules', 'tiny-dices');
+  await assert.rejects(access(join(root, 'img')), { code: 'ENOENT' });
   for (const path of await readdir(root, { recursive: true })) {
     assert.ok(!path.endsWith('.kra'));
     if (path !== 'README.md' && !(dirname(path) === 'docs' && path.endsWith('.md'))) continue;
@@ -37,7 +38,15 @@ try {
     const markdown = await readFile(file, 'utf8');
     const prose = markdown.replace(/```[^]*?```/g, '');
     for (const [, link] of prose.matchAll(/(?:\]\(|(?:src|href)=")([^")#]+)/g)) {
-      if (!/^[a-z]+:/i.test(link)) await access(resolve(dirname(file), link));
+      if (/^[a-z]+:/i.test(link)) continue;
+      const target = resolve(dirname(file), link);
+      const local = relative(root, target);
+      // Documentation images live only in the repository.
+      if (local === 'img' || local.startsWith('img' + sep)) {
+        await access(resolve(import.meta.dirname, '..', local));
+      } else {
+        await access(target);
+      }
     }
     if (path === 'README.md') {
       const sample = markdown.match(/```js\n([^]*?)```/)[1];
