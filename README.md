@@ -139,11 +139,15 @@ API and package contents.
 
 For agents, start with the [repository index](llms.txt) or the [contributor guide](AGENTS.md).
 
-## Credits and license
+### Credits
 
-Tiny Dices began as a custom dice application for Pony Driland. Yasmin Seidel
-(JasminDreasond) created the library with help from ChatGPT and the open-source
-community. The library is licensed under [GPL-3.0-only](LICENSE).
+This project was created by **Yasmin Seidel (JasminDreasond)** with some **extra help** from **ChatGPT**. Tiny thanks to everyone contributing to the open-source community!
+
+---
+
+### License
+
+This project is licensed under the GPL-3.0 License – feel free to use and customize it for your own projects!
 
 ---
 
