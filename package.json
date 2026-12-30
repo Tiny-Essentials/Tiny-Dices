@@ -18,7 +18,28 @@
       }
     }
   },
-  "repository": "https://github.com/Tiny-Essentials/Tiny-Dices.git",
+  "funding": [
+    {
+      "type": "kofi",
+      "url": "https://ko-fi.com/jasmindreasond"
+    },
+    {
+      "type": "patreon",
+      "url": "https://patreon.com/JasminDreasond"
+    },
+    {
+      "type": "stripe",
+      "url": "https://donate.stripe.com/00w3cvc1Lgh6bhwfG3cfK05"
+    }
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tiny-Essentials/Tiny-Dices.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Tiny-Essentials/Tiny-Dices/issues"
+  },
+  "homepage": "https://github.com/Tiny-Essentials/Tiny-Dices#readme",
   "author": "Yasmin Seidel (JasminDreasond)",
   "license": "GPL-3.0-only",
   "keywords": [
