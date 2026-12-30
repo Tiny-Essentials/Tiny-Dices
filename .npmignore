@@ -144,3 +144,7 @@ out
 
 # Repository-only tooling
 /scripts/
+/.github/
+/webpack.config.mjs
+/llms.txt
+/AGENTS.md
