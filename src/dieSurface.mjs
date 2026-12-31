@@ -6,6 +6,7 @@ const half = 50 - radius;
  * Orthographic silhouette of the rounded solid. Offset the convex hull of
  * the projected core so adjacent faces meet without gaps at the corners.
  * @param {number[][]} axes
+ * @since — v2.0.0
  */
 export function outline(axes) {
   const points = [];

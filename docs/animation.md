@@ -1,5 +1,7 @@
 # Animation and manual controls
 
+> 🏷️ **Since v2.0.0**
+
 [All guides](README.md)
 
 Set `dice.stopTime` in milliseconds before a finite roll. The default is

@@ -1,5 +1,7 @@
 # Tiny Dices documentation
 
+> 🏷️ **Since v1.0.6**
+
 [Project overview](../README.md) · [Runtime guide](runtime.md) · [Security policy](../SECURITY.md)
 
 ## Guides

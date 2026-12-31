@@ -269,7 +269,10 @@ function alignFaces(faces) {
 
 /** @type {Map<MeshModel,Face[]>} */
 const cache = new Map();
-/** @param {MeshModel} count */
+/**
+ * @param {MeshModel} count
+ * @since — v2.0.0
+ */
 export function geometry(count) {
   const existing = cache.get(count);
   if (existing) return existing;
@@ -278,7 +281,10 @@ export function geometry(count) {
   return faces;
 }
 
-/** @param {Vector} p @param {Vector[]} axes */
+/**
+ * @param {Vector} p @param {Vector[]} axes
+ * @since — v2.0.0
+ */
 export function rotate(p, axes) {
   return axes[0].map((_, i) => p[0] * axes[0][i] + p[1] * axes[1][i] + p[2] * axes[2][i]);
 }
@@ -296,6 +302,7 @@ export function rotate(p, axes) {
  * @param {string} name
  * @param {CanvasMesh} mesh
  * @returns {CustomModel}
+ * @since — v2.0.0
  */
 export function buildCustomModel(name, mesh) {
   const { vertices, faces, labelCount = faces.length } = mesh;

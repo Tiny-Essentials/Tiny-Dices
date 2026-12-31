@@ -10,7 +10,10 @@ const pending = /** @type {Map<string,Skin>} */ (new Map());
 /** @type {WeakMap<object,Skin>} */
 const skins = new WeakMap();
 
-/** @param {object} owner @param {string|null} url */
+/**
+ * @param {object} owner @param {string|null} url
+ * @since — v2.0.0
+ */
 export function uploadFaceImage(owner, url) {
   skins.delete(owner);
   if (!url || typeof Image === 'undefined' || typeof document === 'undefined')
@@ -25,7 +28,10 @@ export function uploadFaceImage(owner, url) {
   return skin.ready;
 }
 
-/** @param {object} owner @param {string} url @param {Paint} paint @param {boolean} [css] */
+/**
+ * @param {object} owner @param {string} url @param {Paint} paint @param {boolean} [css]
+ * @since — v2.0.0
+ */
 export function watchFaceImage(owner, url, paint, css = false) {
   const skin = skins.get(owner);
   if (skin?.url === url) return skin.watch(paint, css);

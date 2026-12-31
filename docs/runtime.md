@@ -1,5 +1,7 @@
 # Tiny Dices runtime guide
 
+> 🏷️ **Since v2.0.0**
+
 Tiny Dices rolls tabletop dice with JavaScript. TinySimpleDice handles random
 values, notation and arithmetic. TinyDices adds text outcomes, skins and
 animated rendering. A DOM is optional.

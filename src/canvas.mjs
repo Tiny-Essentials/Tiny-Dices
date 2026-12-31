@@ -6,6 +6,7 @@ import { watchFaceImage } from './faceImage.mjs';
 /**
  * WebGL is only a capability probe. Dice still draw into a transparent 2D context.
  * @returns {boolean}
+ * @since — v2.0.0
  */
 export function canUseCanvas() {
   try {
@@ -90,7 +91,10 @@ function faceFill(ctx, color) {
  * @typedef {{readonly active:boolean, readonly settings:Readonly<Required<CanvasSpinOptions>>, set:(options:CanvasSpinOptions)=>boolean}} CanvasSpin
  */
 
-/** @param {CanvasSpinOptions} options @param {CanvasSpinOptions} [defaults] */
+/**
+ * @param {CanvasSpinOptions} options @param {CanvasSpinOptions} [defaults]
+ * @since — v2.0.0
+ */
 export function spinOptions(options, defaults = {}) {
   if (!options || typeof options !== 'object' || Array.isArray(options))
     throw new TypeError('Expected Canvas spin options.');
@@ -188,6 +192,7 @@ function spinAxis(rotation, duration, previous) {
  * @param {HTMLDivElement} container
  * @param {Model} model
  * @param {CanvasMotion} [previous]
+ * @since — v2.0.0
  */
 export function createCanvasDie(dice, values, rotX, rotY, infinite, container, model, previous) {
   const canvas = document.createElement('canvas');

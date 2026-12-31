@@ -1,5 +1,7 @@
 # Rolling dice and evaluating expressions
 
+> 🏷️ **Since v1.0.6**
+
 [All guides](README.md)
 
 ## Choose a method

@@ -1,5 +1,7 @@
 # CSS and Canvas rendering
 
+> 🏷️ **Since v2.0.0**
+
 [All guides](README.md)
 
 ## Automatic renderer selection

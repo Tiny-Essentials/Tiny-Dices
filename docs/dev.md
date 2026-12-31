@@ -1,5 +1,7 @@
 # Custom renderers and development
 
+> 🏷️ **Since v1.0.6**
+
 [All guides](README.md)
 
 ## Module map

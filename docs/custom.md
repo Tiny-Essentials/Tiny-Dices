@@ -1,5 +1,7 @@
 # Appearance and face images
 
+> 🏷️ **Since v1.0.6**
+
 [All guides](README.md)
 
 ## Set a skin

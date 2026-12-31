@@ -83,9 +83,13 @@ function copyLabels(labels) {
  * dice.borderSkin = '2px solid black';
  * const { dice: rolls, final } = dice.rollExpression('2d6 + 3');
  * console.log(rolls.map(die => die.result), final);
+ * @since — v1.0.6
  */
 class TinyDices {
-  /** Read-only model lists for the canvasModels option. */
+  /**
+   * Read-only model lists for the canvasModels option.
+   * @since — v2.0.0
+   */
   static get canvasModelPacks() {
     return canvasModelPacks;
   }
@@ -113,16 +117,25 @@ class TinyDices {
   /** @type {WeakMap<HTMLElement, () => void>} */
   #faceSubscriptions = new WeakMap();
 
-  /** Resolves once the current upload has been prepared or native playback selected. */
+  /**
+   * Resolves once the current upload has been prepared or native playback selected.
+   * @since — v2.0.0
+   */
   get bgImgReady() {
     return this.#bgImgReady;
   }
 
-  /** Prepare oversized face images at upload for both renderers. */
+  /**
+   * Prepare oversized face images at upload for both renderers.
+   * @since — v2.0.0
+   */
   get autoResizeImages() {
     return this.#autoResizeImages;
   }
 
+  /**
+   * @since — v2.0.0
+   */
   set autoResizeImages(value) {
     if (this.#autoResizeImages === value) return;
     this.#autoResizeImages = value;
@@ -131,23 +144,35 @@ class TinyDices {
 
   #canvasSpin = spinOptions({});
 
-  /** Defaults for future infinite Canvas spins. @returns {ReturnType<typeof spinOptions>} */
+  /**
+   * Defaults for future infinite Canvas spins. @returns {ReturnType<typeof spinOptions>}
+   * @since — v2.0.0
+   */
   get canvasSpin() {
     return this.#canvasSpin;
   }
 
-  /** @param {import('./canvas.mjs').CanvasSpinOptions} options */
+  /**
+   * @param {import('./canvas.mjs').CanvasSpinOptions} options
+   * @since — v2.0.0
+   */
   set canvasSpin(options) {
     this.#canvasSpin = spinOptions(options);
   }
 
   #canvasInteraction = true;
 
-  /** Allow dragging settled Canvas dice to inspect their faces. */
+  /**
+   * Allow dragging settled Canvas dice to inspect their faces.
+   * @since — v2.0.0
+   */
   get canvasInteraction() {
     return this.#canvasInteraction;
   }
 
+  /**
+   * @since — v2.0.0
+   */
   set canvasInteraction(value) {
     if (value === this.#canvasInteraction) return;
     this.#canvasInteraction = value;
@@ -166,6 +191,7 @@ class TinyDices {
    * canvasModels to select it. Names must be unique and nonnumeric.
    * @param {string} name
    * @param {import('./dieModels.mjs').CanvasMesh} mesh
+   * @since — v2.0.0
    */
   registerCanvasModel(name, mesh) {
     if (typeof name !== 'string' || !name.trim() || name.trim() !== name ||
@@ -178,6 +204,7 @@ class TinyDices {
    * Remove a registered mesh from future rolls and the active filter.
    * @param {string} name
    * @returns {boolean} Whether the model existed.
+   * @since — v2.0.0
    */
   removeCanvasModel(name) {
     if (!this.#customModels.delete(name)) return false;
@@ -185,17 +212,26 @@ class TinyDices {
     return true;
   }
 
-  /** @param {CanvasModel} id */
+  /**
+   * @param {CanvasModel} id
+   * @since — v2.0.0
+   */
   #modelSize(id) {
     return typeof id === 'number' ? id : this.#customModels.get(id)?.count ?? 0;
   }
 
-  /** Allowed sizes and registered names, sorted by label count. @returns {readonly CanvasModel[]} */
+  /**
+   * Allowed sizes and registered names, sorted by label count. @returns {readonly CanvasModel[]}
+   * @since — v2.0.0
+   */
   get canvasModels() {
     return this.#canvasModels;
   }
 
-  /** @param {readonly CanvasModel[] | undefined} value */
+  /**
+   * @param {readonly CanvasModel[] | undefined} value
+   * @since — v2.0.0
+   */
   set canvasModels(value) {
     if (value === undefined) {
       this.#canvasModels = models;
@@ -207,7 +243,10 @@ class TinyDices {
     this.#canvasModels = Object.freeze([...new Set(value)].sort((a, b) => this.#modelSize(a) - this.#modelSize(b)));
   }
 
-  /** @param {number} max */
+  /**
+   * @param {number} max
+   * @since — v2.0.0
+   */
   #canvasModel(max) {
     if (!this.canvasPolyhedra) return 6;
     const allowed = this.#canvasModels;
@@ -217,11 +256,17 @@ class TinyDices {
     return typeof id === 'string' ? this.#customModels.get(id) ?? 6 : id;
   }
 
-  /** Built-in renderer for newly created dice. */
+  /**
+   * Built-in renderer for newly created dice.
+   * @since — v2.0.0
+   */
   get renderer() {
     return this.#renderer;
   }
 
+  /**
+   * @since — v2.0.0
+   */
   set renderer(value) {
     if (value !== 'css' && value !== 'canvas' && value !== 'auto')
       throw new TypeError('Expected css, canvas or auto.');
@@ -229,7 +274,10 @@ class TinyDices {
     this.#renderer = value;
   }
 
-  /** Built-in renderer selected for the next die. @returns {'css'|'canvas'} */
+  /**
+   * Built-in renderer selected for the next die. @returns {'css'|'canvas'}
+   * @since — v2.0.0
+   */
   get resolvedRenderer() {
     if (this.#renderer !== 'auto') return this.#renderer;
     return (this.#automaticRenderer ??= canUseCanvas() ? 'canvas' : 'css');
@@ -299,6 +347,7 @@ class TinyDices {
    * Internal helper to check if the dice base element is a valid HTMLElement.
    *
    * @returns {boolean} - True if #diceBase is a valid HTMLElement.
+   * @since — v1.0.6
    */
   #existsHtml() {
     return typeof HTMLElement !== 'undefined' && this.#diceBase instanceof HTMLElement
@@ -306,7 +355,10 @@ class TinyDices {
       : false;
   }
 
-  /** Whether the instance holds an HTML host, including a detached element. */
+  /**
+   * Whether the instance holds an HTML host, including a detached element.
+   * @since — v1.0.6
+   */
   existsHtml() {
     return this.#existsHtml();
   }
@@ -318,6 +370,7 @@ class TinyDices {
    * ensuring that newer dice appear above older ones in the stack.
    *
    * @returns {number} The current cube ID before incrementing.
+   * @since — v1.0.6
    */
   addCubeId() {
     return this.#cubeId++;
@@ -331,6 +384,7 @@ class TinyDices {
    *
    * @param {DiceElement} item - The dice element object to validate and store.
    * @returns {boolean} `true` if the item was valid and added; otherwise, `false`.
+   * @since — v1.0.6
    */
   #addElement(item) {
     if (
@@ -359,6 +413,7 @@ class TinyDices {
    *          - `wrapper`: the rotating inner cube element.
    *
    * @returns {boolean} `true` if the element was valid and added, otherwise `false`.
+   * @since — v1.0.6
    */
   addElement(item) {
     return this.#addElement(item);
@@ -369,6 +424,7 @@ class TinyDices {
    *
    * @param {string} value - The CSS background-image value.
    * @returns {boolean}
+   * @since — v1.0.6
    */
   #isValidDataImage(value) {
     if (typeof value !== 'string') return false;
@@ -385,6 +441,7 @@ class TinyDices {
    *
    * @param {string} value - The CSS gradient string.
    * @returns {boolean}
+   * @since — v1.0.6
    */
   #isValidLinearGradient(value) {
     if (typeof value !== 'string') return false;
@@ -457,6 +514,7 @@ class TinyDices {
    *
    * @param {string} value - The CSS border string.
    * @returns {boolean}
+   * @since — v1.0.6
    */
   #isValidCssBorder(value) {
     if (typeof value !== 'string') return false;
@@ -490,39 +548,63 @@ class TinyDices {
     return !!TinyColorValidator.isColor(color) || this.#isValidLinearGradient(color);
   }
 
-  /** Default maximum for rolls without an explicit die size. */
+  /**
+   * Default maximum for rolls without an explicit die size.
+   * @since — v2.0.0
+   */
   get maxValue() {
     return this.#defaults.maxValue;
   }
 
+  /**
+   * @since — v2.0.0
+   */
   set maxValue(value) {
     this.#defaults.maxValue = value;
   }
 
-  /** Default zero policy for subsequent rolls. */
+  /**
+   * Default zero policy for subsequent rolls.
+   * @since — v2.0.0
+   */
   get allowZero() {
     return this.#defaults.allowZero;
   }
 
+  /**
+   * @since — v2.0.0
+   */
   set allowZero(value) {
     this.#defaults.allowZero = value;
   }
 
-  /** Legacy setting. Stored for compatibility and unused by the built-in renderers. */
+  /**
+   * Legacy setting. Stored for compatibility and unused by the built-in renderers.
+   * @since — v1.1.0
+   */
   set rdChangerAmount(value) {
     this.#rdChangerAmount = value;
   }
 
+  /**
+   * @since — v1.1.0
+   */
   get rdChangerAmount() {
     return this.#rdChangerAmount;
   }
 
-  /** Duration of new finite rolls in milliseconds. Defaults to 2000. */
+  /**
+   * Duration of new finite rolls in milliseconds. Defaults to 2000.
+   * @since — v1.1.0
+   */
   get stopTime() {
     return this.#stopTime;
   }
 
-  /** @param {number} value Duration in milliseconds. */
+  /**
+   * @param {number} value Duration in milliseconds.
+   * @since — v1.1.0
+   */
   set stopTime(value) {
     this.#stopTime = value;
   }
@@ -533,6 +615,7 @@ class TinyDices {
    * For security reasons, only `data:` URLs are accepted by default to avoid external resource injection.
    *
    * @param {string|null} value - The background-image URL (must be a `data:` image by default).
+   * @since — v1.1.0
    */
   set bgImg(value) {
     this.setBgImg(value);
@@ -547,6 +630,7 @@ class TinyDices {
    * @param {string|null} value - The background-image URL (must be a `data:` image by default).
    * @param {boolean} [forceUnsafe=false] - Allows setting non-data URLs if true (use with caution).
    * @returns {Promise<void>} Resolves after preparing this upload or selecting original playback.
+   * @since — v1.0.6
    */
   setBgImg(value, forceUnsafe = false) {
     const url =
@@ -561,6 +645,7 @@ class TinyDices {
    * Returns the currently set background image if valid, or null.
    *
    * @returns {string|null} - The current background-image value (data:image URL) or null if none is set.
+   * @since — v1.1.0
    */
   get bgImg() {
     return this.#bgImg || null;
@@ -571,6 +656,7 @@ class TinyDices {
    * Prevents injection of unsafe or malformed styles.
    *
    * @param {string} skin - A valid CSS color string or gradient.
+   * @since — v1.1.0
    */
   set bgSkin(skin) {
     if (typeof skin !== 'string') {
@@ -588,6 +674,7 @@ class TinyDices {
   /**
    * Gets the currently applied background skin.
    * @returns {string|null} The current background skin, or the default if not set.
+   * @since — v1.1.0
    */
   get bgSkin() {
     return this.#bgSkin || this.#defaultBgSkin;
@@ -596,6 +683,7 @@ class TinyDices {
   /**
    * Sets the text skin (style) of the dice numbers.
    * @param {string|null} skin - The skin name to apply to the text. Pass null or non-string to reset to default.
+   * @since — v1.1.0
    */
   set textSkin(skin) {
     this.#textSkin = typeof skin === 'string' && !!TinyColorValidator.isColor(skin) ? skin : null;
@@ -604,6 +692,7 @@ class TinyDices {
   /**
    * Gets the currently applied text skin.
    * @returns {string|null} The current text skin, or the default if not set.
+   * @since — v1.1.0
    */
   get textSkin() {
     return this.#textSkin || this.#defaultTextSkin;
@@ -612,6 +701,7 @@ class TinyDices {
   /**
    * Sets the border skin (style) of the dice edges.
    * @param {string|null} skin - The skin name to apply to the border. Pass null or non-string to reset to default.
+   * @since — v1.1.0
    */
   set borderSkin(skin) {
     this.#borderSkin = typeof skin === 'string' && this.#isValidCssBorder(skin) ? skin : null;
@@ -620,6 +710,7 @@ class TinyDices {
   /**
    * Gets the currently applied border skin.
    * @returns {string|null} The current border skin, or the default if not set.
+   * @since — v1.1.0
    */
   get borderSkin() {
     return this.#borderSkin || this.#defaultBorderSkin;
@@ -631,6 +722,7 @@ class TinyDices {
    * Invalid values reset the skin to `null`.
    *
    * @param {string} skin - The CSS background to apply when a die is selected.
+   * @since — v1.1.0
    */
   set selectionBgSkin(skin) {
     if (typeof skin !== 'string') {
@@ -650,6 +742,7 @@ class TinyDices {
    * Returns the custom value if set; otherwise, returns the default.
    *
    * @returns {string|null} The current background skin for selected dice.
+   * @since — v1.1.0
    */
   get selectionBgSkin() {
     return this.#selectionBgSkin || this.#defaultSelectionBgSkin;
@@ -661,6 +754,7 @@ class TinyDices {
    * Invalid inputs will reset the color to `null`.
    *
    * @param {string} skin - The text color for selected dice.
+   * @since — v1.1.0
    */
   set selectionTextSkin(skin) {
     this.#selectionTextSkin =
@@ -672,6 +766,7 @@ class TinyDices {
    * Returns the custom value if set; otherwise, returns the default.
    *
    * @returns {string|null} The current text color for selected dice.
+   * @since — v1.1.0
    */
   get selectionTextSkin() {
     return this.#selectionTextSkin || this.#defaultSelectionTextSkin;
@@ -683,6 +778,7 @@ class TinyDices {
    * a `background-image` if set via `setBgImg`.
    *
    * @param {HTMLElement} face - The HTML element representing a dice face.
+   * @since — v1.0.6
    */
   #updateDiceFaceSkin(face) {
     // Skin
@@ -721,6 +817,7 @@ class TinyDices {
    *
    * @param {HTMLElement} face - The DOM element representing a single face of the die.
    * @returns {void}
+   * @since — v1.0.6
    */
   updateDiceFaceSkin(face) {
     return this.#updateDiceFaceSkin(face);
@@ -730,7 +827,7 @@ class TinyDices {
    * Updates the visual skin of all dice face elements currently rendered.
    * Iterates through each dice in `this.#elements` and applies the active
    * background, text color, border, and background image styles using `#updateDiceFaceSkin`.
-   *
+   * @since — v1.0.6
    */
   updateDicesSkin() {
     for (const index in this.#elements) this.updateDiceSkin(index);
@@ -745,6 +842,7 @@ class TinyDices {
    * @throws {Error} If the index is not a valid number or string convertible to number.
    *
    * @returns {boolean} Returns `true` if the die was found and updated; otherwise `false`.
+   * @since — v1.0.6
    */
   updateDiceSkin(index) {
     const parsedIndex =
@@ -767,6 +865,7 @@ class TinyDices {
    * @param {number} [max=this.maxValue] - The maximum integer value for the roll (inclusive).
    * @param {boolean} [canZero=this.allowZero] - Whether the result can include 0.
    * @returns {number} A random integer between 1 and max, or 0 and max if `canZero` is true. Returns 0 if max <= 0.
+   * @since — v1.0.6
    */
   #rollNumber(max = this.maxValue, canZero = this.allowZero) {
     // Throw an error if the value is not a valid number
@@ -792,6 +891,7 @@ class TinyDices {
    * - If `canZero` is false: returns a number from 1 to `max`.
    * - If `canZero` is true: returns a number from 0 to `max`.
    * - If `max <= 0`: always returns 0.
+   * @since — v1.0.6
    */
   rollNumber(max = this.maxValue, canZero = this.allowZero) {
     return this.#rollNumber(max, canZero);
@@ -800,6 +900,7 @@ class TinyDices {
   /**
    * Resolve choice groups once and expand dice in expression order.
    * @param {string} input
+   * @since — v2.0.0
    */
   parseExpression(input) {
     const { sides, modifiers } = TinySimpleDice.parseString(input.replace(/D(?=\d)/g, 'd'));
@@ -816,6 +917,7 @@ class TinyDices {
    * Parse a list of sizes or dice notation. Only the die sizes are returned.
    * @param {string|number[]} perDieValues
    * @returns {number[]}
+   * @since — v1.0.6
    */
   parseRollConfig(perDieValues = '') {
     if (Array.isArray(perDieValues)) return perDieValues;
@@ -836,6 +938,7 @@ class TinyDices {
    * @param {string} input Dice expression, e.g. "2d6 + 3, d8".
    * @param {boolean} [canZero=this.allowZero]
    * @param {boolean} [rollInfinity=false]
+   * @since — v2.0.0
    */
   rollExpression(input, canZero = this.allowZero, rollInfinity = false) {
     const { perDieData, modifiers } = this.parseExpression(input);
@@ -860,6 +963,7 @@ class TinyDices {
    * @throws {Error} If cube creation fails or returns an invalid sequence.
    * @param {readonly string[]} [labels] Display labels for one-based values.
    * @returns {PreDiceResult} - An object with the array representing the values on every face of the selected model.
+   * @since — v1.0.6
    */
   insertDiceElement(result, max = this.maxValue, canZero = this.allowZero, rollInfinity, labels) {
     if (typeof HTMLElement === 'undefined' || !(this.diceArea instanceof HTMLElement))
@@ -890,6 +994,7 @@ class TinyDices {
   /**
    * Clears all dice cubes from the display area.
    * Resets internal cube counter to avoid z-index conflicts.
+   * @since — v1.0.6
    */
   clearDiceArea() {
     this.#previous = [];
@@ -902,6 +1007,7 @@ class TinyDices {
    * @template T
    * @param {() => T} render Synchronously append dice with rollDice, rollDices, rollText or insertDiceElement.
    * @returns {T}
+   * @since — v2.0.0
    */
   replaceDice(render) {
     if (!this.#elements.some((element) => element.roll)) {
@@ -920,6 +1026,9 @@ class TinyDices {
     }
   }
 
+  /**
+   * @since — v2.0.0
+   */
   #resetArea() {
     this.#cubeId = 0;
     if (typeof HTMLElement !== 'undefined' && this.diceArea instanceof HTMLElement)
@@ -930,6 +1039,7 @@ class TinyDices {
   /**
    * Install the built-in CSS and Canvas renderer. Display values use one
    * slot per numbered face. The winning slot appears at peak speed or stop.
+   * @since — v1.0.6
    */
   #insertCreateCube() {
     /**
@@ -1107,6 +1217,7 @@ class TinyDices {
    * @param {boolean} [canZero=this.allowZero] - Whether 0 is a valid result.
    * @param {boolean} [rollInfinity=false] - Whether all dice should spin infinitely.
    * @returns {DiceResult} The sampled value, display sequence and controls.
+   * @since — v1.0.6
    */
   rollDice(max = this.maxValue, canZero = this.allowZero, rollInfinity = undefined) {
     return this.#renderRoll(this.#rollNumber(max, canZero), max, canZero, rollInfinity);
@@ -1118,6 +1229,7 @@ class TinyDices {
    * @param {boolean} canZero
    * @param {boolean} [rollInfinity]
    * @param {readonly string[]} [labels]
+   * @since — v2.0.0
    */
   #renderRoll(result, max, canZero, rollInfinity, labels) {
     /** @type {DiceResult} */
@@ -1145,6 +1257,7 @@ class TinyDices {
    * @param {boolean} [rollInfinity=false]
    * @param {number} [index] Optional zero-based outcome for replay.
    * @returns {TextDiceResult} The chosen label, zero-based slot, display labels and controls.
+   * @since — v2.0.0
    */
   rollText(labels, rollInfinity = false, index) {
     const faces = copyLabels(labels);
@@ -1174,6 +1287,7 @@ class TinyDices {
    * @param {boolean} [canZero=this.allowZero] - Whether 0 is a valid result on any die.
    * @param {boolean} [rollInfinity=false] - Whether all dice should spin infinitely.
    * @returns {Array<DiceResult>} - Array with results and face sequences for each die.
+   * @since — v1.0.6
    */
   rollDices(perDieData = [this.maxValue], canZero = this.allowZero, rollInfinity = false) {
     const cubes = [];
@@ -1188,6 +1302,7 @@ class TinyDices {
    * @param {boolean} [canZero=this.allowZero] - Whether 0 is a valid result.
    * @param {boolean} [rollInfinity=false] - Whether dice spin infinitely.
    * @returns {Array<DiceResult>} - Array with results and face sequences for each die.
+   * @since — v1.0.6
    */
   roll(perDieInput = this.maxValue ? [this.maxValue] : [], canZero = this.allowZero, rollInfinity = false) {
     const perDieData = this.parseRollConfig(perDieInput);
@@ -1198,6 +1313,7 @@ class TinyDices {
    * Checks whether the TinyDices instance has been destroyed.
    *
    * @returns {boolean} - Returns `true` if the instance was destroyed, otherwise `false`.
+   * @since — v1.1.0
    */
   get destroyed() {
     return this.#destroyed;
@@ -1206,6 +1322,7 @@ class TinyDices {
   /**
    * Release rendering resources, empty the host, reset skins and mark the
    * instance as destroyed. Headless calculations remain available.
+   * @since — v1.0.6
    */
   destroy() {
     // Clear any dice already rendered

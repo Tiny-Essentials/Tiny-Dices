@@ -1,5 +1,7 @@
 # Playground and browser tests
 
+> 🏷️ **Since v2.0.0**
+
 [All guides](README.md)
 
 ## Local setup
