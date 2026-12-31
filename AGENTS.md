@@ -34,6 +34,41 @@ and their roles in parsing, validation and rendering.
 | Module formats and browser global | `package.json`, `tsconfig.json`, `rollup.config.mjs`, `src/build.mjs`, `webpack.config.mjs` | `test/index.cjs`, `test/index.js`, `test/package.mjs` |
 | Distribution guides and API index | `scripts/build-docs.mjs`, `docs/runtime.md` | `test/distribution.mjs` |
 
+## After editing files
+
+Only the Tiny Essentials scripts may manage JSDoc `@since` tags and Markdown
+release markers. Never add, edit or remove them manually. When writing a new
+JSDoc block or guide, leave the release information for the appropriate
+script below. If a generated version appears incorrect, investigate the Git
+history and report any unresolved discrepancy.
+
+Run the commands that apply to each batch of edits in the order below.
+If a change touches both source modules and guides, run both release tag
+commands before rebuilding.
+
+1. After editing `.mjs` files under `src/`, run `npm run check-since:fix`
+   before generating declarations. It uses Git history to fill in missing
+   JSDoc `@since` tags on symbols and class members. If it skips a symbol
+   because it lacks a JSDoc block, document the symbol and rerun the command.
+2. After adding or editing `.md` or `.markdown` guides under `docs/`, run
+   `npm run check-since:fix:docs` before building the guides. It adds a
+   missing first-release marker below each guide title. Root files such as
+   `AGENTS.md` and changelog entries are outside this scan.
+3. When adding, renaming or removing package entry points or changing their
+   target paths, edit `scripts/exports.json` first. Run `npm run sync-exports`
+   to regenerate `package.json#exports` before building. Review both files
+   together to confirm the intended import, require and type paths.
+4. After changing the export map, module formats or build output paths,
+   run `npm run build` followed by `npm run check-exports` before testing or
+   packing. This checks that the two maps agree and every declared target
+   exists on disk. Repeat this check before publishing.
+
+Both release tag commands scan their entire directory. Append `-- --dry-run`
+to preview changes. Review the diff for unrelated edits and verify inferred
+versions against release history, especially for renamed files or symbols.
+The source scan includes generated `src/tiny-modules/` files. Leave those
+files out of commits.
+
 ## Build and verify
 
 Use Node.js 24 and npm with the committed lockfile. From a fresh checkout run
