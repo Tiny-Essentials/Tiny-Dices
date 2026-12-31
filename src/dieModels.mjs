@@ -14,11 +14,19 @@ const groups = {
   faceted: pack(24, 30, 50, 60, 100),
 };
 
+/**
+ * Supported Canvas die face counts in ascending order.
+ * @since — v2.0.0
+ */
 export const models = Object.freeze(
   Object.values(groups)
     .flat()
     .sort((a, b) => a - b),
 );
+/**
+ * Canvas model packs by geometry, including the complete set.
+ * @since — v2.0.0
+ */
 export const canvasModelPacks = Object.freeze({ all: models, ...groups });
 
 /** @param {Vector} a @param {Vector} b */
