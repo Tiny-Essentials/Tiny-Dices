@@ -4,6 +4,7 @@ import ts from 'typescript';
 import TinyDices from '../dist/index.mjs';
 
 const pkg = JSON.parse(await readFile('package.json', 'utf8'));
+const repositoryUrl = (pkg.repository.url ?? pkg.repository).replace(/^git\+|\.git$/g, '');
 const types = await readFile(pkg.types, 'utf8');
 const source = ts.createSourceFile(pkg.types, types, ts.ScriptTarget.Latest);
 const api = source.statements.find(
@@ -57,7 +58,7 @@ const index = `# ${title}
 
 > ${manifest.description}
 
-Package ${pkg.name} · ${pkg.license} · [Source repository](${pkg.repository.replace(/\.git$/, '')})
+Package ${pkg.name} · ${pkg.license} · [Source repository](${repositoryUrl})
 
 ## Start here
 
@@ -112,7 +113,7 @@ export = TinyDices;
 This directory is a generated distribution. Read [the file index](llms.txt)
 for local paths and [the runtime guide](README.md) for usage. The machine-readable
 [API index](api.json) describes this build. Inspect [index.mjs](index.mjs)
-for implementation details. For changes, use the [source repository](${pkg.repository.replace(/\.git$/, '')})
+for implementation details. For changes, use the [source repository](${repositoryUrl})
 and rebuild the distribution.
 `,
   ),

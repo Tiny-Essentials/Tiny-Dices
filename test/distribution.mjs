@@ -6,7 +6,7 @@ const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 const pkg = JSON.parse(await read('../package.json'));
 const api = JSON.parse(await read('../dist/api.json'));
 for (const field of ['name', 'version', 'license', 'repository'])
-  assert.equal(api[field], pkg[field]);
+  assert.deepEqual(api[field], pkg[field]);
 await assert.rejects(access(new URL('../dist/SECURITY.md', import.meta.url)), { code: 'ENOENT' });
 assert.deepEqual(api.canvasModelPacks, TinyDices.canvasModelPacks);
 const lock = JSON.parse(await read('../package-lock.json'));

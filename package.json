@@ -73,7 +73,14 @@
     "build-clean": "npm run clean && npm run build",
     "build-dist": "npm run build",
     "clean": "rm -rf dist",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build",
+    "check-since": "tiny-check-since --src src --ext mjs --members",
+    "check-since:fix": "tiny-check-since --src src --ext mjs --members --fix",
+    "check-since:fix:docs": "tiny-check-since --fix --src docs --ext md,markdown --markdown-format \"> 🏷️ **Since v{version}**\"",
+    "remove-since": "tiny-remove-since --src src --ext mjs",
+    "remove-since:docs": "tiny-remove-since --src docs --ext md,markdown --markdown-format \"> 🏷️ **Since v{version}**\"",
+    "sync-exports": "tiny-sync-exports . --source scripts/exports.json",
+    "check-exports": "tiny-sync-exports . --source scripts/exports.json --check && tiny-check-exports"
   },
   "devDependencies": {
     "@babel/cli": "^8.0.1",

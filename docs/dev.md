@@ -100,6 +100,20 @@ Run `npm test` against the build. The [playground guide](playground.md)
 covers browser tests. The [contributor guide](../AGENTS.md) maps source files
 to their responsibilities.
 
+## Release maintenance
+
+Run `npm run check-since` to find missing JSDoc release tags in source
+modules and class members. The Tiny Essentials binaries scan all `.mjs`
+files under `src`, including generated files in `src/tiny-modules` when present.
+Use `npm run check-since:fix` for source files and
+`npm run check-since:fix:docs` for Markdown guides. Both use Git history.
+To clear release tags, run `npm run remove-since` or
+`npm run remove-since:docs`. Append `-- --dry-run` to preview edits.
+
+Edit `scripts/exports.json` and run `npm run sync-exports` to update
+`package.json`. After building, run `npm run check-exports` to verify
+that the map is synchronized and all export targets exist.
+
 ## Exploring a deployed build
 
 When only the distribution is available, start with `dist/llms.txt`. Its links
