@@ -5,7 +5,7 @@ const half = 50 - radius;
 /**
  * Orthographic silhouette of the rounded solid. Offset the convex hull of
  * the projected core so adjacent faces meet without gaps at the corners.
- * @param {number[][]} axes
+ * @param {number[][]} axes Rotated cube axes used to project the core.
  * @since — v2.0.0
  */
 export function outline(axes) {
@@ -20,9 +20,9 @@ export function outline(axes) {
     points.push(p);
   }
   points.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  /** @param {number[][]} list */
+  /** @param {number[][]} list Ordered points for one side of the convex hull. */
   function chain(list) {
-    /** @type {number[][]} */
+    /** @type {number[][]} Points retained on the hull. */
     const result = [];
     for (const p of list) {
       while (result.length >= 2) {

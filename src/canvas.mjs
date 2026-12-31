@@ -1,11 +1,11 @@
 import { geometry, rotate } from './dieModels.mjs';
-/** @typedef {import('./dieModels.mjs').CanvasModel | import('./dieModels.mjs').CustomModel} Model */
+/** @typedef {import('./dieModels.mjs').CanvasModel | import('./dieModels.mjs').CustomModel} Model Built-in identifier or custom geometry used for drawing. */
 import { outline } from './dieSurface.mjs';
 import { watchFaceImage } from './faceImage.mjs';
 
 /**
  * WebGL is only a capability probe. Dice still draw into a transparent 2D context.
- * @returns {boolean}
+ * @returns {boolean} Whether the browser passes the Canvas capability checks.
  * @since — v2.0.0
  */
 export function canUseCanvas() {
@@ -19,7 +19,7 @@ export function canUseCanvas() {
     )
       return false;
     const { hardwareConcurrency, deviceMemory } =
-      /** @type {Navigator & {deviceMemory?: number}} */ (window.navigator);
+      /** @type {Navigator & {deviceMemory?: number}} Browser information with an optional memory estimate. */ (window.navigator);
     if (hardwareConcurrency < 2 || (deviceMemory !== undefined && deviceMemory < 2)) return false;
 
     const surface = document.createElement('canvas');
@@ -47,7 +47,10 @@ export function canUseCanvas() {
   }
 }
 
-/** @param {CanvasRenderingContext2D} ctx @param {string} color */
+/**
+ * @param {CanvasRenderingContext2D} ctx Drawing context for gradient creation.
+ * @param {string} color Face color or CSS linear gradient.
+ */
 function faceFill(ctx, color) {
   if (!color.startsWith('linear-gradient(')) return color;
   const stops = color.slice(16, -1).split(/,\s*(?![^()]*\))/);
@@ -78,21 +81,23 @@ function faceFill(ctx, color) {
 }
 
 /**
- * @typedef {{angle:number, speed:number}} Axis
- * @typedef {{x:Axis, y:Axis, time:number, model:Model, labels:(number|string)[]}} CanvasMotion
+ * @typedef {{angle:number, speed:number}} Axis Angular position and velocity about one axis.
+ * @typedef {{x:Axis, y:Axis, time:number, model:Model, labels:(number|string)[]}} CanvasMotion State passed between successive Canvas rolls.
  */
 
 /**
- * @typedef {Object} CanvasSpinOptions
+ * @typedef {Object} CanvasSpinOptions Per-axis rates and timing for continuous rotation.
  * @property {number} [speed] Non-negative multiplier. Zero pauses without revealing.
  * @property {number} [x] Signed degrees per second about the X axis.
  * @property {number} [y] Signed degrees per second about the Y axis.
  * @property {number} [transitionMs] Time to blend into a new velocity.
- * @typedef {{readonly active:boolean, readonly settings:Readonly<Required<CanvasSpinOptions>>, set:(options:CanvasSpinOptions)=>boolean}} CanvasSpin
+ * @typedef {{readonly active:boolean, readonly settings:Readonly<Required<CanvasSpinOptions>>, set:(options:CanvasSpinOptions)=>boolean}} CanvasSpin Controls for inspecting and changing a running spin.
  */
 
 /**
- * @param {CanvasSpinOptions} options @param {CanvasSpinOptions} [defaults]
+ * Normalize Canvas spin settings using the supplied defaults.
+ * @param {CanvasSpinOptions} options Requested spin settings.
+ * @param {CanvasSpinOptions} [defaults] Fallback values for omitted settings.
  * @since — v2.0.0
  */
 export function spinOptions(options, defaults = {}) {
@@ -116,8 +121,8 @@ export function spinOptions(options, defaults = {}) {
 /**
  * Integrate a cosine velocity ramp, then keep the requested signed speed.
  * @param {number} rate Degrees per second, including the speed multiplier.
- * @param {number} transitionMs
- * @param {Axis} [previous]
+ * @param {number} transitionMs Time in milliseconds to reach the target speed.
+ * @param {Axis} [previous] Axis state inherited from the previous motion.
  */
 function infiniteAxis(rate, transitionMs, previous) {
   const target = rate / 1000;
@@ -125,7 +130,10 @@ function infiniteAxis(rate, transitionMs, previous) {
   const initial = previous?.speed ?? target;
   const duration = previous ? transitionMs : 0;
   const middle = (initial + target) / 2;
-  /** @param {number} elapsed @returns {Axis} */
+  /**
+   * @param {number} elapsed Milliseconds since this motion began.
+   * @returns {Axis} Angle and velocity at the requested time.
+   */
   return (elapsed) => {
     if (elapsed >= duration) {
       return {
@@ -145,9 +153,9 @@ function infiniteAxis(rate, transitionMs, previous) {
 /**
  * Angles are in degrees and speeds in degrees/ms. Blend the incoming speed
  * into the new spin, then brake to an exact whole turn on a finite roll.
- * @param {number} rotation
- * @param {number} duration
- * @param {Axis} [previous]
+ * @param {number} rotation Total rotation in degrees.
+ * @param {number} duration Roll duration in milliseconds.
+ * @param {Axis} [previous] Axis state inherited from the previous motion.
  */
 function spinAxis(rotation, duration, previous) {
   const origin = previous?.angle ?? 0;
@@ -158,7 +166,10 @@ function spinAxis(rotation, duration, previous) {
   const blend = Math.min(180, duration / 3, initial > 0 ? distance / initial : Infinity);
   const cruise = (2 * distance - initial * blend) / duration;
 
-  /** @param {number} elapsed @returns {Axis} */
+  /**
+   * @param {number} elapsed Milliseconds since this motion began.
+   * @returns {Axis} Angle and velocity at the requested time.
+   */
   return (elapsed) => {
     if (!previous) {
       const t = elapsed / duration;
@@ -184,14 +195,15 @@ function spinAxis(rotation, duration, previous) {
 }
 
 /**
- * @param {import('./index.mjs').default} dice
- * @param {(number|string)[]} values
- * @param {number} rotX
- * @param {number} rotY
- * @param {boolean} infinite
- * @param {HTMLDivElement} container
- * @param {Model} model
- * @param {CanvasMotion} [previous]
+ * Create a Canvas die with animation and interaction controls.
+ * @param {import('./index.mjs').default} dice Instance supplying skin and animation settings.
+ * @param {(number|string)[]} values Face values or labels in display order.
+ * @param {number} rotX Rotation about the X axis in degrees.
+ * @param {number} rotY Rotation about the Y axis in degrees.
+ * @param {boolean} infinite Keep spinning until explicitly stopped.
+ * @param {HTMLDivElement} container Host for the rendered die.
+ * @param {Model} model Target geometry for this roll.
+ * @param {CanvasMotion} [previous] Motion and labels inherited from the replaced die.
  * @since — v2.0.0
  */
 export function createCanvasDie(dice, values, rotX, rotY, infinite, container, model, previous) {
@@ -257,7 +269,7 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
   let time = start;
   let axisX = spinX(0);
   let axisY = spinY(0);
-  /** @type {CanvasSpin | undefined} */
+  /** @type {CanvasSpin | undefined} Live controls for an infinite roll. */
   const spin = infinite
     ? {
         get active() {
@@ -291,7 +303,7 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
   const labels = previous?.labels ?? [];
   let activeModel = previous?.model ?? model;
   // A coin can expose half its rim and one cap. Prisms also expose a cap.
-  /** @param {Model} n */
+  /** @param {Model} n Model whose visible faces determine layer capacity. */
   const visibleLimit = (n) => typeof n === 'object' ? n.faces.length : (n === 2 ? 17 : Math.ceil(n / 2) + Number(n % 2 === 1));
   const layerCount = Math.max(visibleLimit(activeModel), visibleLimit(model));
   function switchModel() {
@@ -300,20 +312,20 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
   }
   let resize = dice.autoResizeImages;
   let aspect = 1;
-  /** @type {HTMLImageElement | HTMLCanvasElement | VideoFrame | null} */
+  /** @type {HTMLImageElement | HTMLCanvasElement | VideoFrame | null} Current face texture. */
   let image = null;
-  /** @type {string|null} */
+  /** @type {string|null} URL of the subscribed face image. */
   let source = null;
-  /** @type {(() => void) | undefined} */
+  /** @type {(() => void) | undefined} Cleanup callback for the current image subscription. */
   let unsubscribe;
   // Browsers without ImageDecoder animate native images behind the canvas.
-  /** @type {HTMLImageElement[]} */
+  /** @type {HTMLImageElement[]} Image layers for visible faces. */
   const layers = [];
   function clearLayers() {
     for (const layer of layers) layer.remove();
     layers.length = 0;
   }
-  /** @type {import('./faceImage.mjs').Paint} */
+  /** @type {import('./faceImage.mjs').Paint} Refresh the texture when a frame arrives. */
   function paint(next, ratio) {
     aspect = ratio;
     image = next;
@@ -331,7 +343,7 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
     }
     draw();
   }
-  /** @type {string | CanvasGradient} */
+  /** @type {string | CanvasGradient} Solid color or gradient for the face background. */
   let fill = '';
   let text = '';
   const border = document.createElement('div').style;
@@ -387,7 +399,7 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
       const v = face ? rotate(face.v, axes) : faces[i][2];
       const center = face ? rotate(face.center, axes) : normal.map((n) => n * 50);
       const k = (face?.size ?? 100) / 100;
-      /** @type {[number,number,number,number,number,number]} */
+      /** @type {[number,number,number,number,number,number]} Affine transform from face coordinates to the canvas. */
       const matrix = [u[0] * k, u[1] * k, v[0] * k, v[1] * k, center[0], center[1]];
       ctx.save();
       ctx.transform(...matrix);
@@ -486,7 +498,7 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
     draw();
   }
 
-  /** @param {number} timestamp */
+  /** @param {number} timestamp Animation frame time in milliseconds. */
   function animate(timestamp) {
     if (disposed || !spinning) return;
     time = Math.max(timestamp, start);
@@ -513,7 +525,7 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
 
   // The visible canvas has transparent margins that overlap adjacent dice.
   // Capture on the 100px container so only its own die receives a drag.
-  /** @type {{id:number, x:number, y:number, pitch:number, yaw:number}|null} */
+  /** @type {{id:number, x:number, y:number, pitch:number, yaw:number}|null} Captured pointer and orientation at the start of a drag. */
   let drag = null;
   let returning = false;
 
@@ -533,7 +545,7 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
     const startTime = performance.now();
     const instant = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     returning = true;
-    /** @param {number} now */
+    /** @param {number} now Frame time during the return to the resting pose. */
     function settle(now) {
       if (!returning || disposed) return;
       const t = instant ? 1 : Math.max(0, Math.min(1, (now - startTime) / 260));
@@ -547,7 +559,7 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
     settle(startTime);
   }
 
-  /** @param {PointerEvent} event */
+  /** @param {PointerEvent} event Pointer press that starts inspection. */
   function beginDrag(event) {
     if (drag || event.button !== 0 || spinning || disposed || !dice.canvasInteraction) return;
     container.setPointerCapture(event.pointerId);
@@ -563,16 +575,16 @@ export function createCanvasDie(dice, values, rotX, rotY, infinite, container, m
     container.style.cursor = 'grabbing';
     window.addEventListener('blur', returnHome);
   }
-  /** @param {number} degrees */
+  /** @param {number} degrees Angle to wrap around zero. */
   const wrap = (degrees) => degrees - 360 * Math.round(degrees / 360);
-  /** @param {PointerEvent} event */
+  /** @param {PointerEvent} event Pointer movement used to rotate the die. */
   function moveDrag(event) {
     if (!drag || drag.id !== event.pointerId) return;
     axisX = { angle: wrap(drag.pitch - (event.clientY - drag.y) * 1.5), speed: 0 };
     axisY = { angle: wrap(drag.yaw + (event.clientX - drag.x) * 1.5), speed: 0 };
     draw();
   }
-  /** @param {PointerEvent} event */
+  /** @param {PointerEvent} event Pointer event ending inspection. */
   function endDrag(event) {
     if (drag?.id === event.pointerId) returnHome();
   }

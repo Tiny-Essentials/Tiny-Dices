@@ -1,17 +1,19 @@
 /**
- * @typedef {HTMLImageElement | VideoFrame | HTMLCanvasElement} Frame
- * @typedef {(frame: Frame | null, aspect: number, cssUrl:string) => void} Paint
- * @typedef {{image: HTMLImageElement | HTMLCanvasElement, cssUrl:string, delay:number}} Texture
- * @typedef {ReturnType<typeof prepare>} Skin
+ * @typedef {HTMLImageElement | VideoFrame | HTMLCanvasElement} Frame Drawable source for a face texture.
+ * @typedef {(frame: Frame | null, aspect: number, cssUrl:string) => void} Paint Callback receiving a frame, aspect ratio and CSS URL.
+ * @typedef {{image: HTMLImageElement | HTMLCanvasElement, cssUrl:string, delay:number}} Texture Prepared image and its display duration.
+ * @typedef {ReturnType<typeof prepare>} Skin Prepared image resource shared by subscribers.
  */
 
 // Instances receiving the same upload together can share all prepared frames.
-const pending = /** @type {Map<string,Skin>} */ (new Map());
-/** @type {WeakMap<object,Skin>} */
+const pending = /** @type {Map<string,Skin>} In-progress preparations keyed by URL. */ (new Map());
+/** @type {WeakMap<object,Skin>} Current prepared resource for each dice instance. */
 const skins = new WeakMap();
 
 /**
- * @param {object} owner @param {string|null} url
+ * Replace the owner’s face image and share pending preparation for the same URL.
+ * @param {object} owner Instance receiving the image.
+ * @param {string|null} url Image URL or null to clear the prepared resource.
  * @since — v2.0.0
  */
 export function uploadFaceImage(owner, url) {
@@ -29,7 +31,11 @@ export function uploadFaceImage(owner, url) {
 }
 
 /**
- * @param {object} owner @param {string} url @param {Paint} paint @param {boolean} [css]
+ * Subscribe to face image updates and return a cleanup function.
+ * @param {object} owner Instance requesting the texture.
+ * @param {string} url Image URL to watch.
+ * @param {Paint} paint Callback for frame updates.
+ * @param {boolean} [css] Use CSS image playback.
  * @since — v2.0.0
  */
 export function watchFaceImage(owner, url, paint, css = false) {
@@ -42,23 +48,26 @@ export function watchFaceImage(owner, url, paint, css = false) {
   return watchOriginal(url, paint);
 }
 
-/** @param {string} url */
+/** @param {string} url Source image URL. */
 function prepare(url) {
   // The model is unknown at upload. The coin is the widest texture at 102 CSS pixels.
   const limit = Math.ceil(102 * (window.devicePixelRatio || 1));
-  /** @type {Texture[]} */
+  /** @type {Texture[]} Prepared frames in playback order. */
   const frames = [];
-  /** @type {Set<Paint>} */
+  /** @type {Set<Paint>} Paint callbacks awaiting frame updates. */
   const listeners = new Set();
   let aspect = 1,
     repetitions = 0,
     index = 0,
     loops = 0,
     complete = false;
-  /** @type {number|undefined} */
+  /** @type {number|undefined} Timer for advancing animated frames. */
   let timer;
 
-  /** @param {Frame} source @param {number} delay */
+  /**
+   * @param {Frame} source Frame to resize.
+   * @param {number} delay Display duration for this frame.
+   */
   function resize(source, delay) {
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(limit * Math.min(1, aspect)));
@@ -133,10 +142,13 @@ function prepare(url) {
     if (listeners.size) timer = window.setTimeout(advance, frame.delay);
   }
 
-  /** @param {Paint} paint @param {boolean} css */
+  /**
+   * @param {Paint} paint Callback for frame updates.
+   * @param {boolean} css Use CSS image playback.
+   */
   function watch(paint, css) {
     let cancelled = false;
-    /** @type {(()=>void)|undefined} */
+    /** @type {(()=>void)|undefined} Cleanup callback for original image playback. */
     let original;
     function start() {
       if (cancelled) return;
@@ -167,20 +179,23 @@ function prepare(url) {
   return { url, ready, watch };
 }
 
-/** @param {string} format @param {string} binary */
+/**
+ * @param {string} format Image format identifier.
+ * @param {string} binary Binary image data represented as a string.
+ */
 function isStill(format, binary) {
   return (
     (format === 'png' && !binary.slice(0, binary.indexOf('IDAT')).includes('acTL')) ||
     (format === 'webp' && !(binary.slice(12, 16) === 'VP8X' && binary.charCodeAt(20) & 2))
   );
 }
-/** @type {Map<string, ReturnType<typeof loadImage>>} */
+/** @type {Map<string, ReturnType<typeof loadImage>>} Shared original image loads indexed by URL. */
 const images = new Map();
 
 /**
  * Dice using the same skin share a decoder, frame clock and current frame.
- * @param {string} url
- * @param {Paint} paint
+ * @param {string} url Source image URL.
+ * @param {Paint} paint Callback for frame updates.
  */
 function watchOriginal(url, paint) {
   let image = images.get(url);
@@ -189,7 +204,7 @@ function watchOriginal(url, paint) {
     images.set(url, image);
   }
   const shared = image;
-  /** @param {HTMLImageElement|VideoFrame|null} frame */
+  /** @param {HTMLImageElement|VideoFrame|null} frame Current frame or null when unavailable. */
   const listener = (frame) =>
     paint(
       frame,
@@ -211,20 +226,20 @@ function watchOriginal(url, paint) {
   };
 }
 
-/** @param {string} url */
+/** @param {string} url Source image URL. */
 function loadImage(url) {
-  /** @type {Set<(frame:HTMLImageElement|VideoFrame|null)=>void>} */
+  /** @type {Set<(frame:HTMLImageElement|VideoFrame|null)=>void>} Subscribers to original frame updates. */
   const listeners = new Set();
-  /** @type {HTMLImageElement | VideoFrame | null | undefined} */
+  /** @type {HTMLImageElement | VideoFrame | null | undefined} Latest frame, undefined while loading. */
   let current;
-  /** @type {ImageDecoder | undefined} */
+  /** @type {ImageDecoder | undefined} Decoder for animated image frames. */
   let decoder;
-  /** @type {number | undefined} */
+  /** @type {number | undefined} Timer for advancing animated frames. */
   let timer;
   let disposed = false;
   const still = new Image();
 
-  /** @param {HTMLImageElement|VideoFrame|null} frame */
+  /** @param {HTMLImageElement|VideoFrame|null} frame Current frame or null when unavailable. */
   function publish(frame) {
     if (current && 'close' in current) current.close();
     current = frame;
@@ -237,7 +252,10 @@ function loadImage(url) {
     active?.close();
   }
 
-  /** @param {string} type @param {Uint8Array} data */
+  /**
+   * @param {string} type Image MIME type.
+   * @param {Uint8Array} data Encoded image bytes.
+   */
   async function play(type, data) {
     const codec = new ImageDecoder({ type, data, preferAnimation: true });
     decoder = codec;

@@ -1,9 +1,9 @@
-/** @typedef {2|3|5|7|8|9|10|12|14|16|18|20|24|30|50|60|100} MeshModel */
-/** @typedef {6 | MeshModel} CanvasModel */
-/** @typedef {number[]} Vector */
-/** @typedef {{normal:Vector,u:Vector,v:Vector,center:Vector,polygon:number[][],size:number,clearance?:number}} Face */
+/** @typedef {2|3|5|7|8|9|10|12|14|16|18|20|24|30|50|60|100} MeshModel Built-in sizes rendered with a polygon mesh. */
+/** @typedef {6 | MeshModel} CanvasModel Built-in die sizes including the rounded cube. */
+/** @typedef {number[]} Vector Cartesian components of a point or direction. */
+/** @typedef {{normal:Vector,u:Vector,v:Vector,center:Vector,polygon:number[][],size:number,clearance?:number}} Face Face geometry and local axes for projecting labels. */
 
-/** @param {CanvasModel[]} values */
+/** @param {CanvasModel[]} values Die sizes included in the pack. */
 const pack = (...values) => Object.freeze(values);
 
 const groups = {
@@ -29,30 +29,42 @@ export const models = Object.freeze(
  */
 export const canvasModelPacks = Object.freeze({ all: models, ...groups });
 
-/** @param {Vector} a @param {Vector} b */
+/**
+ * @param {Vector} a First vector.
+ * @param {Vector} b Second vector.
+ */
 function dot(a, b) {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
-/** @param {Vector} a @param {Vector} b */
+/**
+ * @param {Vector} a First vector.
+ * @param {Vector} b Second vector.
+ */
 function cross(a, b) {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
-/** @param {Vector} a @param {Vector} b */
+/**
+ * @param {Vector} a Starting vector.
+ * @param {Vector} b Vector to subtract.
+ */
 function sub(a, b) {
   return a.map((v, i) => v - b[i]);
 }
-/** @param {Vector} a @param {number} k */
+/**
+ * @param {Vector} a Vector to scale.
+ * @param {number} k Scale factor.
+ */
 function scale(a, k) {
   return a.map((v) => v * k);
 }
-/** @param {Vector} v */
+/** @param {Vector} v Vector to normalize. */
 function unit(v) {
   return scale(v, 1 / Math.hypot(...v));
 }
 
-/** @param {MeshModel} count */
+/** @param {MeshModel} count Built-in die size. */
 function vertices(count) {
-  /** @type {Vector[]} */
+  /** @type {Vector[]} Vertices of the selected solid. */
   const points = [];
   if ([10, 14, 16, 18].includes(count)) {
     // Trapezohedron: alternating ring heights make the kites planar.
@@ -83,8 +95,8 @@ function vertices(count) {
 }
 
 /** Caps and the coin rim are unnumbered and follow the numbered faces.
- * @param {number} count
- * @returns {Face[]}
+ * @param {number} count Number of labeled faces.
+ * @returns {Face[]} Prism faces with their local coordinate systems.
  */
 function prism(count) {
   const coin = count === 2;
@@ -138,7 +150,8 @@ function prism(count) {
 }
 
 /** Directions for tangent planes on the larger solids.
- * @param {number} count @returns {Vector[]}
+ * @param {number} count Number of directions to generate.
+ * @returns {Vector[]} Directions distributed over the sphere.
  */
 function directions(count) {
   if (count === 24) {
@@ -173,7 +186,8 @@ function directions(count) {
 }
 
 /** Intersect each tangent plane with all the other half-spaces in local 2D.
- * @param {number} count @returns {Face[]}
+ * @param {number} count Requested number of faces.
+ * @returns {Face[]} Polygons approximating a sphere.
  */
 function facetedSphere(count) {
   const normals = directions(count);
@@ -223,13 +237,13 @@ function facetedSphere(count) {
 
 /** Build the supporting planes once per solid. Each face gets a local
  * coordinate system for text, gradients and image textures.
- * @param {MeshModel} count
+ * @param {MeshModel} count Built-in die size.
  */
 function build(count) {
   if (count === 2 || count % 2 === 1) return prism(count);
   if (count >= 24) return alignFaces(facetedSphere(count));
   const points = vertices(count);
-  /** @type {Face[]} */
+  /** @type {Face[]} Faces assembled from the solid’s vertices. */
   const faces = [];
   const epsilon = 1e-6;
   for (let i = 0; i < points.length; i++)
@@ -260,11 +274,11 @@ function build(count) {
   if (faces.length !== count) throw new Error('Invalid die geometry');
   return alignFaces(faces);
 }
-/** @param {Face[]} faces */
+/** @param {Face[]} faces Faces to orient relative to the result face. */
 function alignFaces(faces) {
   // Face zero points at the viewer, with its first vertex above the label.
   const basis = [faces[0].u, faces[0].v, faces[0].normal];
-  /** @param {Vector} p */
+  /** @param {Vector} p Point to transform into the aligned coordinate system. */
   const align = (p) => basis.map((axis) => dot(p, axis));
   return faces.map((f) => ({
     ...f,
@@ -275,10 +289,11 @@ function alignFaces(faces) {
   }));
 }
 
-/** @type {Map<MeshModel,Face[]>} */
+/** @type {Map<MeshModel,Face[]>} Reusable geometry indexed by die size. */
 const cache = new Map();
 /**
- * @param {MeshModel} count
+ * Build and cache the faces for a built-in die size.
+ * @param {MeshModel} count Built-in die size.
  * @since — v2.0.0
  */
 export function geometry(count) {
@@ -290,7 +305,9 @@ export function geometry(count) {
 }
 
 /**
- * @param {Vector} p @param {Vector[]} axes
+ * Transform a point using the rotated coordinate axes.
+ * @param {Vector} p Point in model coordinates.
+ * @param {Vector[]} axes Rotated basis vectors.
  * @since — v2.0.0
  */
 export function rotate(p, axes) {
@@ -300,16 +317,16 @@ export function rotate(p, axes) {
 /**
  * A closed convex solid. Faces list zero-based vertex indices in perimeter
  * order. The first face shows the result. Optional trailing faces stay blank.
- * @typedef {{vertices:readonly (readonly number[])[], faces:readonly (readonly number[])[], labelCount?:number}} CanvasMesh
- * @typedef {{name:string, count:number, faces:Face[]}} CustomModel
+ * @typedef {{vertices:readonly (readonly number[])[], faces:readonly (readonly number[])[], labelCount?:number}} CanvasMesh Vertices and indexed face boundaries supplied by the caller.
+ * @typedef {{name:string, count:number, faces:Face[]}} CustomModel Registered geometry and its number of labeled faces.
  */
 
 /**
  * Normalize a mesh once at registration. The renderer culls back faces,
  * so each face must bound the entire solid on its inner side.
- * @param {string} name
- * @param {CanvasMesh} mesh
- * @returns {CustomModel}
+ * @param {string} name Identifier for the custom model.
+ * @param {CanvasMesh} mesh Source geometry to validate and orient.
+ * @returns {CustomModel} Model ready for Canvas rendering.
  * @since — v2.0.0
  */
 export function buildCustomModel(name, mesh) {

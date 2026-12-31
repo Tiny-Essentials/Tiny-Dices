@@ -1,13 +1,13 @@
 import { uploadFaceImage, watchFaceImage } from './faceImage.mjs';
 import { buildCustomModel, canvasModelPacks, models } from './dieModels.mjs';
-/** @typedef {import('./dieModels.mjs').CanvasModel | string} CanvasModel */
+/** @typedef {import('./dieModels.mjs').CanvasModel | string} CanvasModel Built-in size or registered custom model name. */
 import { canUseCanvas, createCanvasDie, spinOptions } from './canvas.mjs';
 import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
 import TinySimpleDice from './tiny-modules/libs/math/TinySimpleDice.mjs';
 import TinyColorValidator from './tiny-modules/libs/color/TinyColorValidator.mjs';
 
 /**
- * @typedef {Object} DiceOptions
+ * @typedef {Object} DiceOptions Renderer and roll defaults for a dice instance.
  * @property {'css'|'canvas'|'auto'} [renderer='auto'] Built-in renderer.
  * @property {boolean} [autoResizeImages=true] Fit images proportionally to the face texture.
  * @property {import('./canvas.mjs').CanvasSpinOptions} [canvasSpin] Defaults for new infinite Canvas rolls.
@@ -19,7 +19,7 @@ import TinyColorValidator from './tiny-modules/libs/color/TinyColorValidator.mjs
  */
 
 /**
- * @typedef {Object} PreDiceResult
+ * @typedef {Object} PreDiceResult Display sequence and controls shared by numeric rolls.
  * @property {import('./canvas.mjs').CanvasSpin} [spin] Available on infinite Canvas rolls.
  * @property {number[]} sequence The sequence of values shown on each face.
  * @property {() => number[]} reRollDice Shuffle display values while retaining the sampled result.
@@ -29,27 +29,27 @@ import TinyColorValidator from './tiny-modules/libs/color/TinyColorValidator.mjs
 
 /**
  * The final dice result.
- * @typedef {PreDiceResult & { result: number }} DiceResult
+ * @typedef {PreDiceResult & { result: number }} DiceResult Numeric outcome with its display controls.
  * @typedef {Pick<PreDiceResult, 'stop' | 'stopTimeout' | 'spin'> & {
  *   result: string, index: number, readonly sequence: string[], reRollDice: () => string[]
- * }} TextDiceResult
+ * }} TextDiceResult Chosen label, zero-based index and display controls.
  */
 
 /**
- * @typedef {Object} DiceElement
+ * @typedef {Object} DiceElement DOM references and lifecycle hooks for a rendered die.
  * @property {{max: number, sequence: number[], labels?: readonly string[]}} [roll] Built-in face values in display order.
- * @property {() => void} [updateSkin]
- * @property {() => void} [updateInteraction]
- * @property {() => import('./canvas.mjs').CanvasMotion | undefined} [motion]
- * @property {() => void} [dispose]
+ * @property {() => void} [updateSkin] Refresh the die after a skin change.
+ * @property {() => void} [updateInteraction] Apply the current drag interaction setting.
+ * @property {() => import('./canvas.mjs').CanvasMotion | undefined} [motion] Capture Canvas motion for the next roll.
+ * @property {() => void} [dispose] Release resources held by this die.
  * @property {HTMLElement[]} faces - Six CSS faces or an empty array for Canvas.
  * @property {HTMLElement|null} container - The outer wrapper element.
  * @property {HTMLElement|null} wrapper - The rotating inner cube element.
  */
 
 /**
- * @typedef {Object} CubeResult
- * @property {import('./canvas.mjs').CanvasSpin} [spin]
+ * @typedef {Object} CubeResult Rendered die and controls returned by a cube factory.
+ * @property {import('./canvas.mjs').CanvasSpin} [spin] Spin controls for infinite Canvas rolls.
  * @property {HTMLDivElement} cube - The DOM element representing the cube container.
  * @property {number[]} sequence - The final sequence of values shown on each face.
  * @property {() => number[]} reRollDice - Shuffle display values while retaining the sampled result.
@@ -57,7 +57,10 @@ import TinyColorValidator from './tiny-modules/libs/color/TinyColorValidator.mjs
  * @property {() => void} stop - Function that stops the cube rolling.
  */
 
-/** @param {readonly string[]} labels @returns {readonly string[]} */
+/**
+ * @param {readonly string[]} labels Text labels in slot order.
+ * @returns {readonly string[]} Frozen copy of the validated labels.
+ */
 function copyLabels(labels) {
   if (!Array.isArray(labels) || !labels.length)
     throw new TypeError('Expected a non-empty array of text labels.');
@@ -100,21 +103,21 @@ class TinyDices {
    * Each element follows the `DiceElement` structure, containing cube faces,
    * its container, and the cube wrapper for rotation.
    *
-   * @type {DiceElement[]}
+   * @type {DiceElement[]} Rendered dice in insertion order.
    */
   #elements = [];
-  /** @type {DiceElement[]} */
+  /** @type {DiceElement[]} Previous batch retained during replacement. */
   #previous = [];
 
   #defaults;
-  /** @type {'css'|'canvas'|undefined} */
+  /** @type {'css'|'canvas'|undefined} Cached result of automatic renderer selection. */
   #automaticRenderer;
-  /** @type {'css'|'canvas'|'auto'} */
+  /** @type {'css'|'canvas'|'auto'} Requested renderer mode. */
   #renderer = 'auto';
 
   #autoResizeImages = true;
   #bgImgReady = Promise.resolve();
-  /** @type {WeakMap<HTMLElement, () => void>} */
+  /** @type {WeakMap<HTMLElement, () => void>} Image cleanup callbacks keyed by face element. */
   #faceSubscriptions = new WeakMap();
 
   /**
@@ -134,6 +137,7 @@ class TinyDices {
   }
 
   /**
+   * Reapply the current face image with automatic resizing enabled or disabled.
    * @since — v2.0.0
    */
   set autoResizeImages(value) {
@@ -145,7 +149,8 @@ class TinyDices {
   #canvasSpin = spinOptions({});
 
   /**
-   * Defaults for future infinite Canvas spins. @returns {ReturnType<typeof spinOptions>}
+   * Defaults for future infinite Canvas spins.
+   * @returns {ReturnType<typeof spinOptions>} Normalized spin settings.
    * @since — v2.0.0
    */
   get canvasSpin() {
@@ -153,7 +158,8 @@ class TinyDices {
   }
 
   /**
-   * @param {import('./canvas.mjs').CanvasSpinOptions} options
+   * Normalize spin settings for future infinite Canvas rolls.
+   * @param {import('./canvas.mjs').CanvasSpinOptions} options Spin rates and transition settings.
    * @since — v2.0.0
    */
   set canvasSpin(options) {
@@ -171,6 +177,7 @@ class TinyDices {
   }
 
   /**
+   * Update drag interaction on existing and future Canvas dice.
    * @since — v2.0.0
    */
   set canvasInteraction(value) {
@@ -180,17 +187,17 @@ class TinyDices {
   }
 
   canvasPolyhedra = true;
-  /** @type {readonly CanvasModel[]} */
+  /** @type {readonly CanvasModel[]} Model choices ordered by label count. */
   #canvasModels = models;
 
-  /** @type {Map<string, import('./dieModels.mjs').CustomModel>} */
+  /** @type {Map<string, import('./dieModels.mjs').CustomModel>} Custom geometry indexed by model name. */
   #customModels = new Map();
 
   /**
    * Register a named convex mesh on this instance. Include its name in
    * canvasModels to select it. Names must be unique and nonnumeric.
-   * @param {string} name
-   * @param {import('./dieModels.mjs').CanvasMesh} mesh
+   * @param {string} name Name used to select this model.
+   * @param {import('./dieModels.mjs').CanvasMesh} mesh Vertices and indexed faces defining the solid.
    * @since — v2.0.0
    */
   registerCanvasModel(name, mesh) {
@@ -202,7 +209,7 @@ class TinyDices {
 
   /**
    * Remove a registered mesh from future rolls and the active filter.
-   * @param {string} name
+   * @param {string} name Registered model to remove.
    * @returns {boolean} Whether the model existed.
    * @since — v2.0.0
    */
@@ -213,7 +220,8 @@ class TinyDices {
   }
 
   /**
-   * @param {CanvasModel} id
+   * Return the label count, or zero for an unknown model name.
+   * @param {CanvasModel} id Built-in size or custom model name.
    * @since — v2.0.0
    */
   #modelSize(id) {
@@ -221,7 +229,8 @@ class TinyDices {
   }
 
   /**
-   * Allowed sizes and registered names, sorted by label count. @returns {readonly CanvasModel[]}
+   * Allowed sizes and registered names, sorted by label count.
+   * @returns {readonly CanvasModel[]} Available model identifiers.
    * @since — v2.0.0
    */
   get canvasModels() {
@@ -229,7 +238,8 @@ class TinyDices {
   }
 
   /**
-   * @param {readonly CanvasModel[] | undefined} value
+   * Validate and sort allowed models, or restore the built-in list when omitted.
+   * @param {readonly CanvasModel[] | undefined} value Allowed models or undefined to restore defaults.
    * @since — v2.0.0
    */
   set canvasModels(value) {
@@ -244,7 +254,8 @@ class TinyDices {
   }
 
   /**
-   * @param {number} max
+   * Choose the smallest allowed model that fits the roll, falling back to the largest available.
+   * @param {number} max Number of outcomes to accommodate.
    * @since — v2.0.0
    */
   #canvasModel(max) {
@@ -265,6 +276,7 @@ class TinyDices {
   }
 
   /**
+   * Select the renderer for future dice and clear the cached automatic choice.
    * @since — v2.0.0
    */
   set renderer(value) {
@@ -275,7 +287,8 @@ class TinyDices {
   }
 
   /**
-   * Built-in renderer selected for the next die. @returns {'css'|'canvas'}
+   * Built-in renderer selected for the next die.
+   * @returns {'css'|'canvas'} Renderer chosen after resolving automatic mode.
    * @since — v2.0.0
    */
   get resolvedRenderer() {
@@ -288,21 +301,21 @@ class TinyDices {
   #stopTime = 2000;
   #rdChangerAmount = 1000;
 
-  /** @type {string|null} */ #defaultBgSkin = 'linear-gradient(135deg, #ff3399, #33ccff)';
-  /** @type {string|null} */ #defaultBorderSkin = '2px solid rgba(255, 255, 255, 0.2)';
-  /** @type {string|null} */ #defaultSelectionTextSkin = '#FFF';
-  /** @type {string|null} */ #defaultSelectionBgSkin = '#000';
-  /** @type {string|null} */ #defaultTextSkin = 'white';
-  /** @type {string|null} */ #selectionBgSkin = null;
-  /** @type {string|null} */ #selectionTextSkin = null;
-  /** @type {string|null} */ #bgSkin = null;
-  /** @type {string|null} */ #bgImg = null;
-  /** @type {string|null} */ #textSkin = null;
-  /** @type {string|null} */ #borderSkin = null;
+  /** @type {string|null} Fallback face background. */ #defaultBgSkin = 'linear-gradient(135deg, #ff3399, #33ccff)';
+  /** @type {string|null} Fallback face border. */ #defaultBorderSkin = '2px solid rgba(255, 255, 255, 0.2)';
+  /** @type {string|null} Fallback text color for selected faces. */ #defaultSelectionTextSkin = '#FFF';
+  /** @type {string|null} Fallback background for selected faces. */ #defaultSelectionBgSkin = '#000';
+  /** @type {string|null} Fallback face text color. */ #defaultTextSkin = 'white';
+  /** @type {string|null} Background override for selected faces. */ #selectionBgSkin = null;
+  /** @type {string|null} Text color override for selected faces. */ #selectionTextSkin = null;
+  /** @type {string|null} Face background override. */ #bgSkin = null;
+  /** @type {string|null} URL of the current face image. */ #bgImg = null;
+  /** @type {string|null} Face text color override. */ #textSkin = null;
+  /** @type {string|null} Face border override. */ #borderSkin = null;
 
-  /** @type {HTMLElement|null} */ #diceBase = null;
-  /** Generated dice area, null without a host. @type {HTMLElement|null} */ diceArea = null;
-  /** Optional additional element emptied by destroy(). @type {HTMLElement|null} */ container = null;
+  /** @type {HTMLElement|null} Host element for the dice area. */ #diceBase = null;
+  /** @type {HTMLElement|null} Generated dice area, null without a host. */ diceArea = null;
+  /** @type {HTMLElement|null} Optional additional element emptied by destroy(). */ container = null;
 
   /** Built-in or custom renderer selected by the constructor. */
   #createCube;
@@ -319,7 +332,7 @@ class TinyDices {
   constructor(diceBase, createCubeScript, options = {}) {
     const hasContainer = typeof HTMLElement !== 'undefined' && diceBase instanceof HTMLElement;
     if (!hasContainer && diceBase && typeof diceBase === 'object') {
-      options = /** @type {DiceOptions} */ (diceBase);
+      options = /** @type {DiceOptions} Options passed in place of a host element. */ (diceBase);
     }
     const { maxValue = 0, allowZero = false } = options;
     this.autoResizeImages = options.autoResizeImages ?? true;
@@ -423,7 +436,7 @@ class TinyDices {
    * Validates a background-image value restricted to safe data:image URLs only.
    *
    * @param {string} value - The CSS background-image value.
-   * @returns {boolean}
+   * @returns {boolean} Whether the URL contains a supported base64 image.
    * @since — v1.0.6
    */
   #isValidDataImage(value) {
@@ -440,7 +453,7 @@ class TinyDices {
    * Validates a linear-gradient string to prevent unsafe or malformed styles.
    *
    * @param {string} value - The CSS gradient string.
-   * @returns {boolean}
+   * @returns {boolean} Whether the gradient passes validation.
    * @since — v1.0.6
    */
   #isValidLinearGradient(value) {
@@ -513,7 +526,7 @@ class TinyDices {
    * Validates a CSS border string like '1px solid red' or '2px dashed linear-gradient(...)'.
    *
    * @param {string} value - The CSS border string.
-   * @returns {boolean}
+   * @returns {boolean} Whether the border passes validation.
    * @since — v1.0.6
    */
   #isValidCssBorder(value) {
@@ -557,6 +570,7 @@ class TinyDices {
   }
 
   /**
+   * Set the default maximum for rolls that omit the die size.
    * @since — v2.0.0
    */
   set maxValue(value) {
@@ -572,6 +586,7 @@ class TinyDices {
   }
 
   /**
+   * Choose whether subsequent rolls allow zero by default.
    * @since — v2.0.0
    */
   set allowZero(value) {
@@ -587,6 +602,7 @@ class TinyDices {
   }
 
   /**
+   * Return the stored legacy changer amount.
    * @since — v1.1.0
    */
   get rdChangerAmount() {
@@ -602,6 +618,7 @@ class TinyDices {
   }
 
   /**
+   * Set the duration of future finite rolls.
    * @param {number} value Duration in milliseconds.
    * @since — v1.1.0
    */
@@ -816,7 +833,7 @@ class TinyDices {
    * allowing external calls to apply the dice face style dynamically.
    *
    * @param {HTMLElement} face - The DOM element representing a single face of the die.
-   * @returns {void}
+   * @returns {void} Updates the face in place.
    * @since — v1.0.6
    */
   updateDiceFaceSkin(face) {
@@ -899,7 +916,7 @@ class TinyDices {
 
   /**
    * Resolve choice groups once and expand dice in expression order.
-   * @param {string} input
+   * @param {string} input Dice notation to expand.
    * @since — v2.0.0
    */
   parseExpression(input) {
@@ -915,8 +932,8 @@ class TinyDices {
 
   /**
    * Parse a list of sizes or dice notation. Only the die sizes are returned.
-   * @param {string|number[]} perDieValues
-   * @returns {number[]}
+   * @param {string|number[]} perDieValues Array of sizes, comma-separated list or dice notation.
+   * @returns {number[]} One maximum per die in roll order.
    * @since — v1.0.6
    */
   parseRollConfig(perDieValues = '') {
@@ -936,8 +953,8 @@ class TinyDices {
   /**
    * Evaluate modifiers with the same values shown on the cubes.
    * @param {string} input Dice expression, e.g. "2d6 + 3, d8".
-   * @param {boolean} [canZero=this.allowZero]
-   * @param {boolean} [rollInfinity=false]
+   * @param {boolean} [canZero=this.allowZero] Allow zero as a possible outcome.
+   * @param {boolean} [rollInfinity=false] Keep rolling until explicitly stopped.
    * @since — v2.0.0
    */
   rollExpression(input, canZero = this.allowZero, rollInfinity = false) {
@@ -1004,9 +1021,9 @@ class TinyDices {
 
   /**
    * Replace dice as one synchronous batch, carrying active Canvas spins by index.
-   * @template T
+   * @template T Result type of the render callback.
    * @param {() => T} render Synchronously append dice with rollDice, rollDices, rollText or insertDiceElement.
-   * @returns {T}
+   * @returns {T} Value returned by the render callback.
    * @since — v2.0.0
    */
   replaceDice(render) {
@@ -1027,6 +1044,7 @@ class TinyDices {
   }
 
   /**
+   * Clear the dice container, tracked elements and stacking counter.
    * @since — v2.0.0
    */
   #resetArea() {
@@ -1043,17 +1061,17 @@ class TinyDices {
    */
   #insertCreateCube() {
     /**
-     * @param {number} result
-     * @param {number} max
-     * @param {boolean} [canZero=this.allowZero]
-     * @param {boolean} [rollInfinity=false]
+     * @param {number} result Sampled value or one-based text slot.
+     * @param {number} max Inclusive maximum for this die.
+     * @param {boolean} [canZero=this.allowZero] Allow zero as a possible outcome.
+     * @param {boolean} [rollInfinity=false] Keep rolling until explicitly stopped.
      *
-     * @param {readonly string[]} [labels]
-     * @returns {CubeResult}
+     * @param {readonly string[]} [labels] Text labels indexed by one-based slot minus one.
+     * @returns {CubeResult} Rendered die with its display sequence and controls.
      */
     this.#createCube = (result, max, canZero = this.allowZero, rollInfinity = false, labels) => {
       // Container
-      /** @type {DiceElement} */
+      /** @type {DiceElement} DOM references and hooks for this die. */
       const diceElements = { faces: [], container: null, wrapper: null };
       const container = document.createElement('div');
       container.className = 'dice-container';
@@ -1065,11 +1083,11 @@ class TinyDices {
       const previous = this.#previous[this.#elements.length];
       const prior = previous?.roll;
       // Keep returned arrays independent, including when the next result repeats.
-      /** @type {number[]} */
+      /** @type {number[]} Numeric face values for this roll. */
       const sequence = [];
       const model = this.resolvedRenderer === 'canvas' ? this.#canvasModel(max) : 6;
       diceElements.roll = { max, sequence, labels };
-      /** @type {(number|string)[]} */
+      /** @type {(number|string)[]} Values or labels shown by the renderer. */
       const displayed = labels ? [] : sequence;
       let view = null;
       if (this.resolvedRenderer === 'canvas') {
@@ -1147,7 +1165,7 @@ class TinyDices {
           sequence.push(roll);
           countSeq.add(roll);
         }
-        const matches = (/** @type {number} */ value) =>
+        const matches = (/** @type {number} Face value to compare with the result. */ value) =>
           labels ? labels[value - 1] === labels[result - 1] : value === result;
         if (!revealed && matches(sequence[0])) {
           const other = sequence.findIndex((value) => !matches(value));
@@ -1158,9 +1176,9 @@ class TinyDices {
 
       if (reuseFaces) renderFaces();
       else randomizeFaces();
-      /** @type {ReturnType<typeof setTimeout>|null} */
+      /** @type {ReturnType<typeof setTimeout>|null} Timer for revealing the outcome at peak speed. */
       let peakTimeout = null;
-      /** @type {ReturnType<typeof setTimeout>|null} */
+      /** @type {ReturnType<typeof setTimeout>|null} Timer for ending a finite roll. */
       let stopTimeout = null;
       const cancelTimers = () => {
         if (peakTimeout !== null) clearTimeout(peakTimeout);
@@ -1224,15 +1242,16 @@ class TinyDices {
   }
 
   /**
-   * @param {number} result
-   * @param {number} max
-   * @param {boolean} canZero
-   * @param {boolean} [rollInfinity]
-   * @param {readonly string[]} [labels]
+   * Build the result synchronously and attach rendering controls when a DOM is available.
+   * @param {number} result Sampled value or one-based text slot.
+   * @param {number} max Inclusive maximum for this die.
+   * @param {boolean} canZero Allow zero as a possible outcome.
+   * @param {boolean} [rollInfinity] Keep rolling until explicitly stopped.
+   * @param {readonly string[]} [labels] Text labels indexed by one-based slot minus one.
    * @since — v2.0.0
    */
   #renderRoll(result, max, canZero, rollInfinity, labels) {
-    /** @type {DiceResult} */
+    /** @type {DiceResult} Result initialized with headless controls. */
     const cube = {
       reRollDice: () => [],
       stop: () => undefined,
@@ -1253,8 +1272,8 @@ class TinyDices {
 
   /**
    * Append a text die. Repeated entries give a label more chances to win.
-   * @param {readonly string[]} labels
-   * @param {boolean} [rollInfinity=false]
+   * @param {readonly string[]} labels Non-empty text choices in slot order.
+   * @param {boolean} [rollInfinity=false] Keep rolling until explicitly stopped.
    * @param {number} [index] Optional zero-based outcome for replay.
    * @returns {TextDiceResult} The chosen label, zero-based slot, display labels and controls.
    * @since — v2.0.0
@@ -1265,7 +1284,7 @@ class TinyDices {
     if (!Number.isInteger(selected) || selected < 0 || selected >= faces.length)
       throw new RangeError('Text face index is out of range.');
     const die = this.#renderRoll(selected + 1, faces.length, false, rollInfinity, faces);
-    /** @param {number[]} values */
+    /** @param {number[]} values One-based slots to convert to labels. */
     const decode = (values) => values.map((value) => faces[value - 1]);
     return {
       result: faces[selected],
