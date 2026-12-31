@@ -30,7 +30,10 @@ try {
   npm(['install', '--no-audit', '--no-fund', join(app, archive)], app);
 
   const root = join(app, 'node_modules', 'tiny-dices');
-  await assert.rejects(access(join(root, 'img')), { code: 'ENOENT' });
+  const repositoryOnly = ['img', 'llms.txt', 'AGENTS.md'];
+  for (const entry of repositoryOnly) {
+    await assert.rejects(access(join(root, entry)), { code: 'ENOENT' });
+  }
   for (const path of await readdir(root, { recursive: true })) {
     assert.ok(!path.endsWith('.kra'));
     if (path !== 'README.md' && !(dirname(path) === 'docs' && path.endsWith('.md'))) continue;
@@ -41,8 +44,7 @@ try {
       if (/^[a-z]+:/i.test(link)) continue;
       const target = resolve(dirname(file), link);
       const local = relative(root, target);
-      // Documentation images live only in the repository.
-      if (local === 'img' || local.startsWith('img' + sep)) {
+      if (repositoryOnly.includes(local) || local.startsWith('img' + sep)) {
         await access(resolve(import.meta.dirname, '..', local));
       } else {
         await access(target);
